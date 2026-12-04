@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rota3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+        "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">R3</span>Rota3D</div>
+    <div class="topbar-right">
+      <button class="icon-btn" id="themeToggle" title="Alternar tema">◐</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Painel esquerdo: GPX e dados da corrida -->
+    <aside class="panel panel-left">
+      <div class="eyebrow">Trajeto GPX</div>
+      <h1 class="panel-title" id="routeName">Sua corrida</h1>
+
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="gpxInput" accept=".gpx,application/gpx+xml" hidden>
+        <span class="dropzone-arrow">↑</span>
+        <strong>Enviar GPX</strong>
+        <small>Escolha o arquivo .gpx exportado do Strava, Garmin ou outro app.</small>
+      </label>
+      <div class="file-name" id="fileName">Nenhum arquivo · <button class="link-btn" id="loadSample">usar exemplo</button></div>
+      <p class="muted">O GPX é processado no seu navegador. Relevo e mapa são baixados online (OpenStreetMap).</p>
+
+      <details class="section" open>
+        <summary>Formato da placa</summary>
+        <div class="preset-grid" id="presetGrid">
+          <button data-preset="basico" class="preset" title="Básico">
+            <svg viewBox="0 0 28 28"><rect x="3" y="6" width="22" height="16" rx="2"/><line x1="3" y1="17" x2="25" y2="17"/></svg>
+          </button>
+          <button data-preset="lateral" class="preset" title="Lateral">
+            <svg viewBox="0 0 28 28"><rect x="2" y="7" width="24" height="14" rx="2"/><line x1="17" y1="7" x2="17" y2="21"/></svg>
+          </button>
+          <button data-preset="retrato" class="preset" title="Retrato">
+            <svg viewBox="0 0 28 28"><rect x="7" y="3" width="14" height="22" rx="2"/><line x1="7" y1="19" x2="21" y2="19"/></svg>
+          </button>
+          <button data-preset="redondo" class="preset" title="Redondo">
+            <svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="11"/><line x1="3.5" y1="15" x2="24.5" y2="15"/></svg>
+          </button>
+          <button data-preset="hexagono" class="preset" title="Hexágono">
+            <svg viewBox="0 0 28 28"><polygon points="3,14 8.5,4.5 19.5,4.5 25,14 19.5,23.5 8.5,23.5"/><line x1="4" y1="15.5" x2="24" y2="15.5"/></svg>
+          </button>
+        </div>
+        <div class="muted" id="presetLabel"></div>
+      </details>
+
+      <div class="section-static">
+        <h3>Dados da corrida</h3>
+        <label class="field"><span>Título</span><input id="inTitle" maxlength="40" value="Minha Corrida"></label>
+        <label class="field"><span>Nome</span><input id="inName" maxlength="30" value="CORREDOR"></label>
+        <label class="field"><span>Data</span><input id="inDate" maxlength="30" value=""></label>
+      </div>
+
+      <div class="section-static">
+        <h3>Estatísticas</h3>
+        <div id="statRows"></div>
+      </div>
+    </aside>
+
+    <!-- Centro: editor 3D -->
+    <main class="editor">
+      <div class="editor-head">
+        <div class="eyebrow">Editor</div>
+      </div>
+      <div class="viewport" id="viewport">
+        <div class="view-tools">
+          <button class="icon-btn" data-view="reset" title="Centralizar">⌖</button>
+          <button class="icon-btn" data-view="iso" title="Vista 3D">⬡</button>
+          <button class="icon-btn" data-view="top" title="Vista de cima">⬒</button>
+          <button class="icon-btn active" id="gridToggle" title="Grade">#</button>
+        </div>
+        <div class="loading-badge" id="loadingBadge"><div class="spinner small"></div><span>Baixando ruas e água do OpenStreetMap… o modelo é atualizado quando chegar.</span></div>
+        <div class="overlay" id="overlay"><div class="spinner"></div><span id="overlayText">Carregando…</span></div>
+        <div class="empty" id="emptyState">
+          <strong>Envie um arquivo GPX</strong>
+          <span>ou clique em “usar exemplo” para ver como fica.</span>
+        </div>
+        <label class="assembled-toggle"><span>Mostrar montado</span><input type="checkbox" id="assembledToggle" checked><i></i></label>
+        <div class="hint">Arraste para girar · Role para zoom · Botão direito para mover</div>
+        <div class="attribution">Dados do mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · relevo <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen/AWS Terrain</a></div>
+      </div>
+      <div class="statusbar"><span id="dimsText">—</span><span id="genText"></span></div>
+    </main>
+
+    <!-- Painel direito: configuracoes do modelo -->
+    <aside class="panel panel-right">
+      <div class="panel-scroll">
+        <div class="eyebrow">Personalizar</div>
+        <h2 class="panel-title">Configurações</h2>
+
+        <div class="setting">
+          <div class="setting-label">Estilo do mapa</div>
+          <div class="segmented grid2" data-setting="sMapStyle">
+            <button data-value="relevo-ruas">Trajeto + relevo + ruas</button>
+            <button data-value="relevo">Trajeto + relevo</button>
+            <button data-value="ruas">Trajeto + ruas (plano)</button>
+            <button data-value="trajeto">Só trajeto (plano)</button>
+          </div>
+          <label class="check"><input type="checkbox" id="inShowWater"> Mostrar água (rios e lagos)</label>
+        </div>
+
+        <div class="setting">
+          <div class="setting-label">Cores</div>
+          <div class="segmented" data-setting="sColorPreset">
+            <button data-value="claro">Claro</button>
+            <button data-value="escuro">Escuro</button>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div class="setting-label">Cor das ruas</div>
+          <div class="segmented" data-setting="sRoadColor">
+            <button data-value="cinza">Cor própria</button>
+            <button data-value="placa">Igual à placa</button>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div class="setting-label">Cor do trajeto</div>
+          <div class="swatches" id="routeSwatches">
+            <button style="--c:#e8412c" data-color="#e8412c"></button>
+            <button style="--c:#f08a24" data-color="#f08a24"></button>
+            <button style="--c:#1f8fe0" data-color="#1f8fe0"></button>
+            <button style="--c:#25a55f" data-color="#25a55f"></button>
+            <button style="--c:#8a4fd8" data-color="#8a4fd8"></button>
+            <button style="--c:#111111" data-color="#111111"></button>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div class="setting-label">Exportar peças</div>
+          <div class="segmented" data-setting="sExportMode">
+            <button data-value="montado">Montado</button>
+            <button data-value="separado">Peças separadas</button>
+          </div>
+        </div>
+
+        <div class="setting">
+          <div class="setting-label row"><span>Relevo do terreno</span><span class="mono" id="reliefValue"></span></div>
+          <input type="range" id="inRelief" min="0" max="25" step="1">
+          <div class="setting-label row"><span>Suavização do relevo</span><span class="mono" id="smoothValue"></span></div>
+          <input type="range" id="inSmooth" min="0" max="8" step="1">
+        </div>
+
+        <details class="section">
+          <summary>Layout da placa</summary>
+          <div class="segmented" data-setting="sShape">
+            <button data-value="rect">Retângulo</button>
+            <button data-value="circle">Círculo</button>
+            <button data-value="hex">Hexágono</button>
+          </div>
+          <div class="setting-label row"><span>Largura da placa</span><span class="mono" id="widthValue"></span></div>
+          <input type="range" id="inWidth" min="80" max="240" step="1">
+          <div class="setting-label row"><span>Altura da placa</span><span class="mono" id="depthValue"></span></div>
+          <input type="range" id="inDepth" min="60" max="240" step="1">
+          <div class="setting-label row"><span>Largura da borda</span><span class="mono" id="rimValue"></span></div>
+          <input type="range" id="inRim" min="1.5" max="8" step="0.5">
+          <div class="setting-label row"><span>Raio do canto</span><span class="mono" id="cornerValue"></span></div>
+          <input type="range" id="inCorner" min="0" max="20" step="0.5">
+          <div class="setting-label row"><span>Largura da divisória</span><span class="mono" id="dividerValue"></span></div>
+          <input type="range" id="inDivider" min="0.8" max="4" step="0.2">
+          <div class="setting-label row"><span>Espessura da placa</span><span class="mono" id="plateHeightValue"></span></div>
+          <input type="range" id="inPlateHeight" min="4" max="10" step="0.5">
+        </details>
+
+        <details class="section">
+          <summary>Layout das informações</summary>
+          <div class="setting-label">Posição da área de informações</div>
+          <div class="segmented" data-setting="sInfoSide">
+            <button data-value="esquerda">Esquerda</button>
+            <button data-value="cima">Cima</button>
+            <button data-value="direita">Direita</button>
+            <button data-value="baixo">Baixo</button>
+          </div>
+          <div class="setting-label row"><span>Tamanho da área</span><span class="mono" id="infoSizeValue"></span></div>
+          <input type="range" id="inInfoSize" min="12" max="90" step="1">
+          <div class="setting-label">Organização do texto</div>
+          <div class="segmented" data-setting="sInfoLayout">
+            <button data-value="linha">Em linha</button>
+            <button data-value="centro">Centralizado</button>
+            <button data-value="coluna">Coluna</button>
+          </div>
+          <div class="setting-label">Estilo do texto</div>
+          <div class="segmented" data-setting="sTextStyle">
+            <button data-value="relevo">Em relevo</button>
+            <button data-value="gravado">Embutido (rente)</button>
+          </div>
+          <label class="check"><input type="checkbox" id="inShowLabels"> Mostrar rótulos (DISTÂNCIA, TEMPO…)</label>
+          <div class="setting-label row"><span>Tamanho do texto</span><span class="mono" id="textScaleValue"></span></div>
+          <input type="range" id="inTextScale" min="50" max="100" step="5">
+          <div class="setting-label row"><span>Altura do texto</span><span class="mono" id="textHeightValue"></span></div>
+          <input type="range" id="inTextHeight" min="0.2" max="2" step="0.2">
+        </details>
+
+        <details class="section">
+          <summary>Encaixe das peças</summary>
+          <p class="muted">Folga entre a moldura e as peças do mapa e do texto. Aumente se as peças ficarem apertadas na sua impressora.</p>
+          <div class="setting-label row"><span>Folga</span><span class="mono" id="fitValue"></span></div>
+          <input type="range" id="inFit" min="0" max="0.5" step="0.05">
+          <div class="setting-label row"><span>Espessura do encaixe</span><span class="mono" id="pocketDepthValue"></span></div>
+          <input type="range" id="inPocketDepth" min="1" max="4" step="0.2">
+        </details>
+
+        <details class="section">
+          <summary>Dimensões do trajeto</summary>
+          <div class="setting-label row"><span>Largura</span><span class="mono" id="routeWidthValue"></span></div>
+          <input type="range" id="inRouteWidth" min="0.8" max="4" step="0.2">
+          <div class="setting-label row"><span>Altura acima do mapa</span><span class="mono" id="routeLiftValue"></span></div>
+          <input type="range" id="inRouteLift" min="0.4" max="3" step="0.2">
+        </details>
+
+        <details class="section">
+          <summary>Dimensões do mapa</summary>
+          <div class="setting-label row"><span>Largura das ruas</span><span class="mono" id="roadWidthValue"></span></div>
+          <input type="range" id="inRoadWidth" min="0.4" max="1.6" step="0.1">
+          <div class="setting-label row"><span>Altura das ruas</span><span class="mono" id="roadLiftValue"></span></div>
+          <input type="range" id="inRoadLift" min="0.2" max="1.2" step="0.05">
+          <div class="setting-label row"><span>Largura dos rios</span><span class="mono" id="waterWidthValue"></span></div>
+          <input type="range" id="inWaterWidth" min="0.4" max="2" step="0.1">
+          <div class="setting-label row"><span>Margem ao redor do trajeto</span><span class="mono" id="paddingValue"></span></div>
+          <input type="range" id="inPadding" min="0" max="80" step="5">
+        </details>
+
+        <details class="section">
+          <summary>Cores personalizadas</summary>
+          <label class="color-row"><span>Placa</span><input type="color" id="sColorPlate"></label>
+          <label class="color-row"><span>Texto</span><input type="color" id="sColorText"></label>
+          <label class="color-row"><span>Trajeto</span><input type="color" id="sRouteColor"></label>
+          <label class="color-row"><span>Ruas</span><input type="color" id="sColorRoads"></label>
+          <label class="color-row"><span>Água</span><input type="color" id="sColorWater"></label>
+        </details>
+      </div>
+
+      <div class="download">
+        <div class="download-head"><span class="eyebrow">Download</span><span class="muted" id="estimateText">—</span></div>
+        <button class="primary" id="downloadBtn" disabled>⤓ Baixar 3MF</button>
+        <button class="secondary" id="downloadStlBtn" disabled>Baixar STL</button>
+        <div class="legend" id="filamentLegend"></div>
+        <p class="muted small">No Bambu Studio/Orca cada parte já vem ligada ao seu filamento. Selecione sua impressora e coloque nos slots as cores acima.</p>
+      </div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
