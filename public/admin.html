@@ -689,11 +689,31 @@
         } else {
           objBox.append(el('h3', '', 'Números conectados no core'));
           if (!insResult.lisChannels.length) objBox.append(el('p', 'muted', 'Nenhum número ainda.'));
+          const STATUS_LABELS = { connected: 'conectado', pending_qr: 'esperando leitura do QR', connecting: 'conectando', disconnected: 'desconectado', logged_out: 'saiu do WhatsApp' };
+          const insFirst = insResult.lisChannels.find((insItem) => insItem.bConnected);
           for (const insChannel of insResult.lisChannels) {
-            const sUsed = insResult.sFixedChannelId ? (insResult.sFixedChannelId === insChannel.id ? ' · usado pelo Rota3D' : '') : ' · usado se for o primeiro online';
-            objBox.append(el('p', '', `${insChannel.online ? '🟢' : '🔴'} ${insChannel.name} ${insChannel.phoneNumber ? `(+${insChannel.phoneNumber})` : ''} · ${insChannel.provider === 'cloud' ? 'oficial' : 'QR Code'}${sUsed}`));
+            const bUsed = insResult.sFixedChannelId ? insResult.sFixedChannelId === insChannel.id : insFirst === insChannel;
+            const objRow = el('div', 'row-actions');
+            objRow.style.alignItems = 'center';
+            objRow.style.marginTop = '6px';
+            objRow.append(el('span', '', `${insChannel.bConnected ? '🟢' : '⚪'} ${insChannel.name}${insChannel.phoneNumber ? ` (+${insChannel.phoneNumber})` : ''} · ${STATUS_LABELS[insChannel.status] || insChannel.status}${bUsed ? ' · usado pelo Rota3D' : ''}`));
+            if (!insChannel.bConnected) {
+              const objRemove = el('button', 'secondary', 'Remover');
+              objRemove.addEventListener('click', async () => {
+                objRemove.disabled = true;
+                try {
+                  await api(`/api/admin/whatsapp/${insChannel.id}`, { sMethod: 'DELETE' });
+                  renderWhatsApp();
+                } catch (objError) {
+                  showToast(objError.message);
+                  objRemove.disabled = false;
+                }
+              });
+              objRow.append(objRemove);
+            }
+            objBox.append(objRow);
           }
-          const objConnect = el('button', 'secondary', 'Conectar um número novo por QR Code');
+          const objConnect = el('button', 'secondary', insFirst ? 'Conectar outro número por QR Code' : 'Conectar WhatsApp por QR Code');
           objConnect.style.maxWidth = '320px';
           objConnect.addEventListener('click', connectWhatsApp);
           objBox.append(objConnect);
@@ -736,14 +756,14 @@
         const fnPoll = async () => {
           const insQr = await api(`/api/admin/whatsapp/${sChannelId}/qr`).catch(() => null);
           if (!insQr) return;
-          if (insQr.online) {
+          if (insQr.status === 'connected') {
             clearInterval(objQrTimer);
             showToast('WhatsApp conectado!');
             renderWhatsApp();
             return;
           }
           if (insQr.qrDataUrl) objImg.src = insQr.qrDataUrl;
-          objStatus.textContent = `Situação: ${insQr.status || 'aguardando'}`;
+          objStatus.textContent = insQr.status === 'pending_qr' ? 'Esperando você ler o QR Code… (ele se renova sozinho)' : `Situação: ${insQr.status || 'aguardando'}`;
         };
         fnPoll();
         objQrTimer = setInterval(fnPoll, 2500);

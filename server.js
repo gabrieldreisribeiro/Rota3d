@@ -434,11 +434,17 @@ async function findOrder(sId) {
   return (await objStore.list()).find((insItem) => insItem.sId === sId) || null;
 }
 
+// No core, "online" so quer dizer que a sessao esta aberta (inclusive esperando o QR);
+// conectado de verdade e status "connected", ja com o numero.
+function isChannelConnected(insChannel) {
+  return insChannel.status === 'connected' || (insChannel.provider === 'cloud' && insChannel.online);
+}
+
 async function getCoreChannelId() {
   if (objEnv.sCoreChannelId) return objEnv.sCoreChannelId;
   const lisChannels = await coreFetch('/messaging/channels');
-  const insChannel = lisChannels.find((insItem) => insItem.online) || lisChannels[0];
-  if (!insChannel) throw httpError(409, 'Nenhum WhatsApp conectado no core.');
+  const insChannel = lisChannels.find(isChannelConnected);
+  if (!insChannel) throw httpError(409, 'Nenhum WhatsApp conectado. Conecte um número no painel, aba WhatsApp.');
   return insChannel.id;
 }
 
@@ -921,11 +927,22 @@ const objServer = http.createServer(async (objReq, objRes) => {
       if (objReq.method === 'PUT' && sPath === '/api/admin/config') return sendJson(objRes, 200, saveConfig(await readJsonBody(objReq)));
       if (objReq.method === 'GET' && sPath === '/api/admin/whatsapp') {
         if (!bCore) return sendJson(objRes, 200, { bCore: false, lisChannels: [] });
-        return sendJson(objRes, 200, { bCore: true, sFixedChannelId: objEnv.sCoreChannelId, lisChannels: await coreFetch('/messaging/channels') });
+        const lisChannels = (await coreFetch('/messaging/channels')).map((insChannel) => ({ ...insChannel, bConnected: isChannelConnected(insChannel) }));
+        return sendJson(objRes, 200, { bCore: true, sFixedChannelId: objEnv.sCoreChannelId, lisChannels });
       }
       if (objReq.method === 'POST' && sPath === '/api/admin/whatsapp') {
         if (!bCore) throw httpError(400, 'Configure o core do FlowGB no .env primeiro.');
+        // Reaproveita um canal que ainda espera o QR, para nao acumular canais a cada clique.
+        const lisChannels = await coreFetch('/messaging/channels');
+        const insWaiting = lisChannels.find((insChannel) => insChannel.provider !== 'cloud' && ['pending_qr', 'connecting', 'disconnected'].includes(insChannel.status));
+        if (insWaiting) return sendJson(objRes, 200, insWaiting);
         return sendJson(objRes, 201, await coreFetch('/messaging/channels', { sMethod: 'POST', insBody: { name: 'Rota3D' } }));
+      }
+      const objChannelMatch = sPath.match(/^\/api\/admin\/whatsapp\/([\w-]+)$/);
+      if (objReq.method === 'DELETE' && objChannelMatch) {
+        if (!bCore) throw httpError(400, 'Configure o core do FlowGB primeiro.');
+        await coreFetch(`/messaging/channels/${objChannelMatch[1]}`, { sMethod: 'DELETE' });
+        return sendJson(objRes, 200, { bOk: true });
       }
       const objQrMatch = sPath.match(/^\/api\/admin\/whatsapp\/([\w-]+)\/qr$/);
       if (objReq.method === 'GET' && objQrMatch) return sendJson(objRes, 200, await coreFetch(`/messaging/channels/${objQrMatch[1]}/qr`));
