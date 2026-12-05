@@ -1437,11 +1437,33 @@ function syncControls() {
   document.getElementById('inShowWater').checked = insState.bShowWater;
 }
 
+// ---------- Abas do celular ----------
+// No celular so a secao da aba escolhida aparece embaixo do 3D; no PC tudo continua visivel.
+const MOBILE_TAB_SIDE = { trajeto: 'left', formato: 'left', textos: 'left', estilo: 'right', cores: 'right', ajustes: 'right' };
+const insMobileTabs = { sTab: 'trajeto' };
+
+function setMobileTab(sTab) {
+  insMobileTabs.sTab = sTab;
+  document.body.dataset.mside = MOBILE_TAB_SIDE[sTab];
+  document.querySelectorAll('[data-tab]').forEach((objEl) => objEl.classList.toggle('m-off', objEl.dataset.tab !== sTab));
+  document.querySelectorAll('#mobileTabs button').forEach((objButton) => {
+    const bActive = objButton.dataset.mtab === sTab;
+    objButton.classList.toggle('active', bActive);
+    objButton.setAttribute('aria-current', bActive ? 'page' : 'false');
+  });
+  document.querySelector('.panel-left').scrollTop = 0;
+  document.querySelector('.panel-scroll').scrollTop = 0;
+}
+document.querySelectorAll('#mobileTabs button').forEach((objButton) => objButton.addEventListener('click', () => setMobileTab(objButton.dataset.mtab)));
+setMobileTab('trajeto');
+
 function loadRouteFromText(sText, sFileName) {
   const insRoute = parseGpx(sText);
   insState.insRoute = insRoute;
   insState.objGeoCache.clear();
   document.getElementById('fileName').textContent = sFileName;
+  // Celular: com o GPX carregado, o proximo passo e escolher o formato.
+  if (insMobileTabs.sTab === 'trajeto') setMobileTab('formato');
   document.getElementById('routeName').textContent = insRoute.sName || sFileName.replace(/\.gpx$/i, '');
   document.getElementById('inTitle').value = (insRoute.sName || 'Minha Corrida').slice(0, 40);
   document.getElementById('inDate').value = Number.isFinite(insRoute.insStats.iStartTime)

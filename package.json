@@ -1,0 +1,13 @@
+{
+  "name": "rota3d",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Placas 3D de corrida a partir de GPX, com venda, agenda e painel",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

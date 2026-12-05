@@ -200,3 +200,49 @@ input[type="range"]:disabled { opacity: .35; }
 .cart-item .remove { border: 0; background: transparent; color: var(--muted); font-size: 18px; width: 28px; height: 28px; border-radius: 6px; }
 .cart-item .remove:hover { background: var(--bg-soft); color: var(--text); }
 .checkout-items { display: grid; gap: 4px; width: 100%; font-size: 12px; color: var(--muted); }
+
+/* ---------- Celular: 3D fixo em cima, opcoes em abas, preco sempre visivel ---------- */
+.m-tabs { display: none; }
+@media (max-width: 760px) {
+  html, body { height: 100%; overflow: hidden; }
+  .topbar { height: 48px; padding: 0 12px; }
+  .brand { font-size: 17px; }
+  .layout { display: flex; flex-direction: column; height: calc(100dvh - 48px - 58px); grid-template-columns: none; }
+  .editor { order: -1; flex: none; }
+  .editor-head, .statusbar, .hint { display: none; }
+  .viewport { height: 38dvh; min-height: 220px; flex: none; }
+  .view-tools { top: 8px; right: 8px; transform: none; flex-direction: row; padding: 4px; }
+  .assembled-toggle { right: 8px; bottom: 26px; padding: 4px 8px; }
+  .attribution { right: 8px; bottom: 6px; font-size: 9px; }
+  .loading-badge { top: 52px; max-width: calc(100% - 24px); }
+  .empty { padding: 0 20px; text-align: center; }
+
+  .panel { border: 0; padding: 14px 16px; }
+  .panel-left { flex: 1; min-height: 0; }
+  .panel-right { flex: none; border: 0; overflow: visible; }
+  .panel-scroll { padding: 14px 16px; }
+  body[data-mside="right"] .panel-left { display: none; }
+  body[data-mside="right"] .panel-right { flex: 1; min-height: 0; overflow: hidden; }
+  body[data-mside="left"] .panel-scroll { display: none; }
+  .m-off, .m-desktop { display: none !important; }
+  .panel-title { font-size: 20px; margin: 8px 0 12px; }
+  .dropzone { padding: 18px; }
+
+  /* Preco + botao numa faixa fina logo acima das abas */
+  .download { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; padding: 8px 16px; background: var(--bg); }
+  .download-head { display: none; }
+  .price-box { margin: 0; }
+  .price-box strong { font-size: 22px; }
+  .price-box .small { font-size: 11px; }
+  .download .primary { width: auto; padding: 12px 16px; font-size: 14px; white-space: nowrap; }
+  .file-tools { grid-column: 1 / -1; }
+
+  .m-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(6, 1fr); height: 58px; padding-bottom: env(safe-area-inset-bottom); background: var(--bg); border-top: 1px solid var(--line); }
+  .m-tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; background: transparent; color: var(--muted); font-size: 10px; font-weight: 600; }
+  .m-tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .m-tabs button.active { color: var(--accent); }
+  .toast { bottom: 140px; }
+  .cart { top: 54px; right: 8px; width: calc(100vw - 16px); }
+  .checkout { padding: 0; align-items: end; }
+  .checkout-card { width: 100%; max-height: 92dvh; border-radius: 16px 16px 0 0; padding: 20px 16px; }
+}

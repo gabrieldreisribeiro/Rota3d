@@ -59,6 +59,37 @@
     .palette-active { display: flex; gap: 6px; align-items: center; font-size: 12px; }
     .palette-row input[type="color"] { height: 36px; padding: 2px; }
     .palette-row .secondary { margin: 0; width: auto; padding: 8px 12px; }
+    .tab svg, .t-short { display: none; }
+    .stage-move { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 4px; }
+    .stage-move button { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .stage-move button i { width: 8px; height: 8px; border-radius: 50%; }
+    .stage-move button.current { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); cursor: default; }
+    .panel-box { overflow-x: auto; }
+
+    /* ---------- Celular: abas embaixo com icones, Kanban deslizando de lado ---------- */
+    @media (max-width: 760px) {
+      .topbar { height: 48px; padding: 0 12px; }
+      .admin-main { padding: 12px 12px 84px; }
+      .admin-top { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; height: 60px; padding-bottom: env(safe-area-inset-bottom); background: var(--bg); border-top: 1px solid var(--line); }
+      .admin-top[hidden] { display: none; }
+      .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 0; border-radius: 0; font-size: 10px; font-weight: 600; }
+      .tab.active { background: transparent; }
+      .tab svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .t-long { display: none; }
+      .t-short { display: inline; }
+      #logout { position: fixed; top: 6px; right: 10px; height: 36px; flex-direction: row; font-size: 13px; border-radius: 8px; }
+      .board { grid-auto-columns: 86vw; scroll-snap-type: x mandatory; margin: 0 -12px; padding: 0 12px 12px; scroll-padding: 0 12px; }
+      .col { scroll-snap-align: start; min-height: 60dvh; }
+      .card img { height: 120px; }
+      .drawer { width: 100%; border-left: 0; padding: 16px 16px 80px; }
+      .drawer dl { grid-template-columns: 100px 1fr; }
+      .panel-box { padding: 12px; }
+      .stage-cfg { grid-template-columns: 1fr; }
+      .palette-row { grid-template-columns: auto 44px 1fr; }
+      .palette-row .secondary { grid-column: 1 / -1; justify-self: start; }
+      .qr { width: min(240px, 70vw); height: auto; aspect-ratio: 1; }
+      .row-actions button, .row-actions a { flex: 1 1 auto; text-align: center; }
+    }
     .qr { width: 240px; height: 240px; image-rendering: pixelated; background: #fff; border-radius: 8px; }
   </style>
 </head>
@@ -66,12 +97,12 @@
   <header class="topbar">
     <div class="brand"><span class="brand-mark">R3D</span>Painel</div>
     <nav class="admin-top" id="tabs" hidden>
-      <button class="tab active" data-tab="kanban">Pedidos</button>
-      <button class="tab" data-tab="agenda">Agenda</button>
-      <button class="tab" data-tab="clientes">Clientes</button>
-      <button class="tab" data-tab="cores">Cores</button>
-      <button class="tab" data-tab="config">Preço e prazos</button>
-      <button class="tab" data-tab="whatsapp">WhatsApp</button>
+      <button class="tab active" data-tab="kanban"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg><span>Pedidos</span></button>
+      <button class="tab" data-tab="agenda"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Agenda</span></button>
+      <button class="tab" data-tab="clientes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .7 3 2.8 3 6"/></svg><span>Clientes</span></button>
+      <button class="tab" data-tab="cores"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="15.5" cy="10" r="1.3"/><path d="M12 21a3 3 0 0 1 0-6h2"/></svg><span>Cores</span></button>
+      <button class="tab" data-tab="config"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M16.5 7.5C16 6 14.3 5 12 5c-2.8 0-4.5 1.4-4.5 3.3 0 4.4 9 2.4 9 7 0 2-1.9 3.4-4.5 3.4-2.4 0-4.2-1.1-4.7-2.9"/></svg><span class="t-long">Preço e prazos</span><span class="t-short">Preço</span></button>
+      <button class="tab" data-tab="whatsapp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.8A8 8 0 1 1 8 19z"/></svg><span>WhatsApp</span></button>
       <button class="tab" id="logout">Sair</button>
     </nav>
   </header>
@@ -269,6 +300,21 @@
         objDl.append(objDd);
       }
       objDrawer.append(objDl);
+      const objMove = el('div', 'stage-move');
+      for (const insStage of insData.insConfig.lisStages) {
+        const objButton = el('button', insStage.sKey === insOrder.sStage ? 'current' : '');
+        const objDot = el('i');
+        objDot.style.background = insStage.sColor;
+        objButton.append(objDot, insStage.sLabel);
+        objButton.title = insStage.bNotify ? 'Envia a mensagem desta etapa no WhatsApp' : 'Sem mensagem automática';
+        objButton.addEventListener('click', async () => {
+          if (insStage.sKey === insOrder.sStage) return;
+          await moveOrder(insOrder.sId, insStage.sKey);
+          if (insData.lisOrders.some((insItem) => insItem.sId === insOrder.sId)) openDrawer(insOrder.sId);
+        });
+        objMove.append(objButton);
+      }
+      objDrawer.append(el('h4', '', 'Mover para'), objMove);
       // Cada placa com previa, dados, cores e arquivos de impressao. Pedidos antigos tem uma placa so.
       const lisItems = insOrder.lisItems || [{ iIndex: 0, insModel: insOrder.insModel, dModelGrams: insOrder.dModelGrams, iSwaps: insOrder.iSwaps, dGrams: insOrder.dGrams, dHours: insOrder.dHours, dPrice: insOrder.dPrice, lisFiles: insOrder.lisFiles.filter((sName) => sName !== 'preview.png') }];
       for (const insItem of lisItems) {

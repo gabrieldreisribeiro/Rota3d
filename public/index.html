@@ -32,19 +32,19 @@
   <div class="layout">
     <!-- Painel esquerdo: GPX e dados da corrida -->
     <aside class="panel panel-left">
-      <div class="eyebrow">Trajeto GPX</div>
-      <h1 class="panel-title" id="routeName">Sua corrida</h1>
+      <div class="eyebrow" data-tab="trajeto">Trajeto GPX</div>
+      <h1 class="panel-title" id="routeName" data-tab="trajeto">Sua corrida</h1>
 
-      <label class="dropzone" id="dropzone">
+      <label class="dropzone" id="dropzone" data-tab="trajeto">
         <input type="file" id="gpxInput" accept=".gpx,application/gpx+xml" hidden>
         <span class="dropzone-arrow">↑</span>
         <strong>Enviar GPX</strong>
         <small>Escolha o arquivo .gpx exportado do Strava, Garmin ou outro app.</small>
       </label>
-      <div class="file-name" id="fileName">Nenhum arquivo · <button class="link-btn" id="loadSample">usar exemplo</button></div>
-      <p class="muted">O GPX é processado no seu navegador. Relevo e mapa são baixados online (OpenStreetMap).</p>
+      <div class="file-name" id="fileName" data-tab="trajeto">Nenhum arquivo · <button class="link-btn" id="loadSample">usar exemplo</button></div>
+      <p class="muted" data-tab="trajeto">O GPX é processado no seu navegador. Relevo e mapa são baixados online (OpenStreetMap).</p>
 
-      <details class="section" open>
+      <details class="section" open data-tab="formato">
         <summary>Formato da placa</summary>
         <div class="preset-grid" id="presetGrid">
           <button data-preset="basico" class="preset" title="Básico">
@@ -66,14 +66,14 @@
         <div class="muted" id="presetLabel"></div>
       </details>
 
-      <div class="section-static">
+      <div class="section-static" data-tab="textos">
         <h3>Dados da corrida</h3>
         <label class="field"><span>Título</span><input id="inTitle" maxlength="40" value="Minha Corrida"></label>
         <label class="field"><span>Nome</span><input id="inName" maxlength="30" value="CORREDOR"></label>
         <label class="field"><span>Data</span><input id="inDate" maxlength="30" value=""></label>
       </div>
 
-      <div class="section-static">
+      <div class="section-static" data-tab="textos">
         <h3>Estatísticas</h3>
         <div id="statRows"></div>
       </div>
@@ -107,10 +107,10 @@
     <!-- Painel direito: configuracoes do modelo -->
     <aside class="panel panel-right">
       <div class="panel-scroll">
-        <div class="eyebrow">Personalizar</div>
-        <h2 class="panel-title">Configurações</h2>
+        <div class="eyebrow m-desktop">Personalizar</div>
+        <h2 class="panel-title m-desktop">Configurações</h2>
 
-        <div class="setting">
+        <div class="setting" data-tab="estilo">
           <div class="setting-label">Estilo do mapa</div>
           <div class="segmented grid2" data-setting="sMapStyle">
             <button data-value="relevo-ruas">Trajeto + relevo + ruas</button>
@@ -121,12 +121,12 @@
           <label class="check"><input type="checkbox" id="inShowWater"> Mostrar água (rios e lagos)</label>
         </div>
 
-        <div class="setting">
+        <div class="setting" data-tab="cores">
           <div class="setting-label">Cores</div>
           <div class="color-pickers" id="colorPickers"></div>
         </div>
 
-        <div class="setting">
+        <div class="setting" data-tab="cores">
           <div class="setting-label">Cor das ruas</div>
           <div class="segmented" data-setting="sRoadColor">
             <button data-value="cinza">Cor própria</button>
@@ -135,14 +135,14 @@
         </div>
 
 
-        <div class="setting">
+        <div class="setting" data-tab="estilo">
           <div class="setting-label row"><span>Relevo do terreno</span><span class="mono" id="reliefValue"></span></div>
           <input type="range" id="inRelief" min="0" max="25" step="1">
           <div class="setting-label row"><span>Suavização do relevo</span><span class="mono" id="smoothValue"></span></div>
           <input type="range" id="inSmooth" min="0" max="8" step="1">
         </div>
 
-        <details class="section">
+        <details class="section" data-tab="ajustes">
           <summary>Layout da placa</summary>
           <div class="segmented" data-setting="sShape">
             <button data-value="rect">Retângulo</button>
@@ -163,7 +163,7 @@
           <input type="range" id="inPlateHeight" min="4" max="10" step="0.5">
         </details>
 
-        <details class="section">
+        <details class="section" data-tab="ajustes">
           <summary>Layout das informações</summary>
           <div class="setting-label">Posição da área de informações</div>
           <div class="segmented" data-setting="sInfoSide">
@@ -192,7 +192,7 @@
           <input type="range" id="inTextHeight" min="0.2" max="2" step="0.2">
         </details>
 
-        <details class="section">
+        <details class="section" data-tab="ajustes">
           <summary>Encaixe das peças</summary>
           <p class="muted">Folga entre a moldura e as peças do mapa e do texto. Aumente se as peças ficarem apertadas na sua impressora.</p>
           <div class="setting-label row"><span>Folga</span><span class="mono" id="fitValue"></span></div>
@@ -201,7 +201,7 @@
           <input type="range" id="inPocketDepth" min="1" max="4" step="0.2">
         </details>
 
-        <details class="section">
+        <details class="section" data-tab="ajustes">
           <summary>Dimensões do trajeto</summary>
           <div class="setting-label row"><span>Largura</span><span class="mono" id="routeWidthValue"></span></div>
           <input type="range" id="inRouteWidth" min="0.8" max="4" step="0.2">
@@ -209,7 +209,7 @@
           <input type="range" id="inRouteLift" min="0.4" max="3" step="0.2">
         </details>
 
-        <details class="section">
+        <details class="section" data-tab="ajustes">
           <summary>Dimensões do mapa</summary>
           <div class="setting-label row"><span>Largura das ruas</span><span class="mono" id="roadWidthValue"></span></div>
           <input type="range" id="inRoadWidth" min="0.4" max="1.6" step="0.1">
@@ -246,6 +246,16 @@
       </div>
     </aside>
   </div>
+
+  <!-- Celular: abas com icones; o 3D fica sempre visivel em cima -->
+  <nav class="m-tabs" id="mobileTabs" aria-label="Personalizar">
+    <button data-mtab="trajeto"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg><span>GPX</span></button>
+    <button data-mtab="formato"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 14h18"/></svg><span>Formato</span></button>
+    <button data-mtab="estilo"><svg viewBox="0 0 24 24"><path d="m3 18 5-8 4 5 3-4 6 7z"/></svg><span>Mapa</span></button>
+    <button data-mtab="cores"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="15.5" cy="10" r="1.3"/><path d="M12 21a3 3 0 0 1 0-6h2"/></svg><span>Cores</span></button>
+    <button data-mtab="textos"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M8 19h8"/></svg><span>Textos</span></button>
+    <button data-mtab="ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h10m4 0h2M4 17h4m4 0h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Ajustes</span></button>
+  </nav>
 
   <!-- Carrinho flutuante (abre pelo icone no topo) -->
   <aside class="cart" id="cart" hidden aria-label="Carrinho">
