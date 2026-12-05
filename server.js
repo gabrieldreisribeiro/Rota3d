@@ -20,7 +20,7 @@ if (fs.existsSync(path.join(sRootDir, '.env'))) {
 const iPort = Number(process.env.PORT || 3200);
 const objEnv = {
   sPublicUrl: (process.env.PUBLIC_URL || `http://localhost:${iPort}`).replace(/\/$/, ''),
-  sAdminPassword: process.env.ADMIN_PASSWORD || 'admin',
+  sAdminPassword: process.env.ADMIN_PASSWORD || '',
   // InfiniteTag (sem o $) que recebe os pagamentos. Vazio = pagamento simulado para testes.
   sInfinitePayHandle: String(process.env.INFINITEPAY_HANDLE || '').trim().replace(/^[$@]/, '').toLowerCase(),
   // Core do FlowGB: pedidos numa tabela dinamica e WhatsApp pelo /messaging. Vazio = modo local (arquivo).
@@ -778,6 +778,8 @@ async function moveOrder(sId, sStage) {
 
 function isAdmin(objReq) {
   const sPassword = String(objReq.headers['x-admin-password'] || '');
+  // Sem ADMIN_PASSWORD configurada o painel fica fechado (senha vazia nao pode abrir).
+  if (!objEnv.sAdminPassword || !sPassword) return false;
   const objA = Buffer.from(sPassword);
   const objB = Buffer.from(objEnv.sAdminPassword);
   return objA.length === objB.length && crypto.timingSafeEqual(objA, objB);
@@ -965,5 +967,5 @@ objServer.listen(iPort, () => {
   console.log(`Servidor rodando em ${objEnv.sPublicUrl} (painel: /admin)`);
   console.log(objEnv.sInfinitePayHandle ? `InfinitePay: ativa ($${objEnv.sInfinitePayHandle})` : 'InfinitePay: não configurada (pagamento simulado)');
   console.log(bCore ? `Core FlowGB: ${objEnv.sCoreUrl} (pedidos na tabela "${CORE_TABLE_NAME}", WhatsApp pelo core)` : 'Core FlowGB: não configurado (pedidos em data/orders.json, WhatsApp só no terminal)');
-  if (objEnv.sAdminPassword === 'admin') console.log('Atenção: troque ADMIN_PASSWORD no .env antes de colocar no ar.');
+  if (!objEnv.sAdminPassword) console.log('Atenção: ADMIN_PASSWORD não definida, o painel /admin fica fechado.');
 });
