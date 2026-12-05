@@ -176,7 +176,8 @@ function readJsonBody(objReq) {
         fnReject(httpError(400, 'Não foi possível ler os dados enviados.'));
       }
     });
-    objReq.on('error', fnReject);
+    // A pessoa fechou a pagina ou a conexao caiu no meio do envio: nao e falha do servidor.
+    objReq.on('error', () => fnReject(httpError(400, 'A conexão caiu durante o envio. Tente de novo.')));
   });
 }
 

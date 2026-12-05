@@ -41,5 +41,6 @@ const sEmail = process.argv[2];
   }
 })().catch((objError) => {
   console.error(objError.message);
-  process.exit(1);
+  // exitCode em vez de exit(): sair na hora com o fetch aberto derruba o Node no Windows.
+  process.exitCode = 1;
 });
