@@ -65,9 +65,9 @@ const insState = {
   sInfoLayout: 'linha',
   sTextStyle: 'relevo',
   bShowLabels: true,
-  bShowWater: true,
-  dRelief: 6,
-  iSmooth: 3,
+  bShowWater: false,
+  dRelief: 12,
+  iSmooth: 1,
   dRoadWidth: 0.6,
   dRoadLift: 0.4,
   dWaterWidth: 0.9,
@@ -1149,6 +1149,9 @@ async function buildModel() {
     objLegend.append(objItem);
   });
   document.getElementById('estimateText').textContent = `~${Math.round(dGrams)} g de PLA · ${iColors} cores · 3 peças`;
+  insState.dGrams = dGrams;
+  insState.sDimensions = `${insLayout.insOuterBox.dWidth.toFixed(0)} × ${insLayout.insOuterBox.dDepth.toFixed(0)} mm`;
+  updateQuote();
   document.getElementById('dimsText').textContent = `${insLayout.insOuterBox.dWidth.toFixed(0)} × ${insLayout.insOuterBox.dDepth.toFixed(0)} × ${dMaxY.toFixed(2)} mm`;
   // Enquanto ruas/agua nao chegam o modelo ja aparece; o aviso so faz sentido se o estilo usa esses dados.
   const bWaitingFeatures = insGeo.bFeaturesPending && (bRoads || bWater);
@@ -1158,6 +1161,7 @@ async function buildModel() {
     : `gerado em ${((performance.now() - dStart) / 1000).toFixed(1)} s`;
   document.getElementById('downloadBtn').disabled = false;
   document.getElementById('downloadStlBtn').disabled = false;
+  document.getElementById('buyBtn').disabled = !insState.insPricing;
   hideOverlay();
 }
 
@@ -1428,8 +1432,7 @@ function syncControls() {
   const sPresetLabel = insState.sPreset ? PRESETS[insState.sPreset].sLabel : 'Personalizado';
   document.getElementById('presetLabel').textContent = `${sPresetLabel} · ${SHAPE_LABELS[insState.sShape]} ${insState.dWidth} × ${insState.dDepth} mm`;
   document.querySelectorAll('#presetGrid .preset').forEach((objItem) => objItem.classList.toggle('active', objItem.dataset.preset === insState.sPreset));
-  for (const sKey of ['sColorPlate', 'sColorText', 'sColorRoads', 'sColorWater', 'sRouteColor']) document.getElementById(sKey).value = insState[sKey];
-  document.querySelectorAll('#routeSwatches button').forEach((objItem) => objItem.classList.toggle('active', objItem.dataset.color === insState.sRouteColor));
+  renderColorPickers();
   document.getElementById('inShowLabels').checked = insState.bShowLabels;
   document.getElementById('inShowWater').checked = insState.bShowWater;
 }
@@ -1503,20 +1506,64 @@ document.querySelectorAll('.segmented').forEach((objGroup) => {
   });
 });
 
-document.getElementById('routeSwatches').addEventListener('click', (objEvent) => {
-  const objButton = objEvent.target.closest('[data-color]');
-  if (!objButton) return;
-  insState.sRouteColor = objButton.dataset.color;
-  syncControls();
-  scheduleBuild(0);
-});
+// Cores: o cliente escolhe so entre os filamentos da paleta (painel -> Preço e prazos).
+const COLOR_TARGETS = [
+  ['sColorPlate', 'Placa e terreno'],
+  ['sRouteColor', 'Trajeto'],
+  ['sColorText', 'Texto'],
+  ['sColorRoads', 'Ruas'],
+  ['sColorWater', 'Água'],
+];
 
-for (const sKey of ['sColorPlate', 'sColorText', 'sColorRoads', 'sColorWater', 'sRouteColor']) {
-  document.getElementById(sKey).addEventListener('input', (objEvent) => {
-    insState[sKey] = objEvent.target.value;
-    syncControls();
-    scheduleBuild(150);
-  });
+function hexDistance(sA, sB) {
+  const lisA = [1, 3, 5].map((i) => parseInt(sA.slice(i, i + 2), 16));
+  const lisB = [1, 3, 5].map((i) => parseInt(sB.slice(i, i + 2), 16));
+  return lisA.reduce((dSum, dValue, i) => dSum + (dValue - lisB[i]) ** 2, 0);
+}
+
+// Troca qualquer cor fora da paleta pela mais parecida que existe.
+function snapColorsToPalette() {
+  const lisPalette = insState.lisPalette || [];
+  if (!lisPalette.length) return;
+  for (const [sKey] of COLOR_TARGETS) {
+    const sCurrent = String(insState[sKey]).toLowerCase();
+    if (lisPalette.some((insColor) => insColor.sHex === sCurrent)) continue;
+    insState[sKey] = lisPalette.reduce((insBest, insColor) => (hexDistance(insColor.sHex, sCurrent) < hexDistance(insBest.sHex, sCurrent) ? insColor : insBest)).sHex;
+  }
+}
+
+function renderColorPickers() {
+  const objBox = document.getElementById('colorPickers');
+  if (!objBox) return;
+  objBox.innerHTML = '';
+  const bRoads = insState.sMapStyle === 'relevo-ruas' || insState.sMapStyle === 'ruas';
+  for (const [sKey, sLabel] of COLOR_TARGETS) {
+    if (sKey === 'sColorRoads' && (!bRoads || insState.sRoadColor === 'placa')) continue;
+    if (sKey === 'sColorWater' && !insState.bShowWater) continue;
+    const objRow = document.createElement('div');
+    objRow.className = 'color-pick';
+    const objLabel = document.createElement('span');
+    const objName = (insState.lisPalette || []).find((insColor) => insColor.sHex === String(insState[sKey]).toLowerCase());
+    objLabel.textContent = `${sLabel}${objName ? ` · ${objName.sName}` : ''}`;
+    const objSwatches = document.createElement('div');
+    objSwatches.className = 'swatches';
+    for (const insColor of insState.lisPalette || []) {
+      const objButton = document.createElement('button');
+      objButton.type = 'button';
+      objButton.style.setProperty('--c', insColor.sHex);
+      objButton.title = insColor.sName;
+      objButton.setAttribute('aria-label', `${sLabel}: ${insColor.sName}`);
+      objButton.classList.toggle('active', insColor.sHex === String(insState[sKey]).toLowerCase());
+      objButton.addEventListener('click', () => {
+        insState[sKey] = insColor.sHex;
+        renderColorPickers();
+        scheduleBuild(0);
+      });
+      objSwatches.append(objButton);
+    }
+    objRow.append(objLabel, objSwatches);
+    objBox.append(objRow);
+  }
 }
 
 document.getElementById('inShowLabels').addEventListener('change', (objEvent) => {
@@ -1526,6 +1573,7 @@ document.getElementById('inShowLabels').addEventListener('change', (objEvent) =>
 
 document.getElementById('inShowWater').addEventListener('change', (objEvent) => {
   insState.bShowWater = objEvent.target.checked;
+  renderColorPickers();
   scheduleBuild(0);
 });
 
@@ -1578,6 +1626,373 @@ document.getElementById('downloadStlBtn').addEventListener('click', () => {
   downloadFile(zipSync(objFiles), `rota3d-${getFileSlug()}-pecas.zip`, 'application/zip');
 });
 
+// ---------- Preco e encomenda ----------
+
+// Trocas de filamento: as pecas separadas ficam apoiadas na mesa (cada grupo comeca em Z 0) e sao
+// impressas juntas; em cada camada com k cores o Bambu troca k-1 vezes. Igual a countSwaps no server.js.
+function countSwaps(dLayerHeight) {
+  const lisParts = insState.lisParts.map((insPart) => {
+    insPart.objGeo.computeBoundingBox();
+    return { sGroup: insPart.sGroup, dMinZ: insPart.objGeo.boundingBox.min.y, dMaxZ: insPart.objGeo.boundingBox.max.y, sColor: insPart.sColor.toLowerCase() };
+  });
+  const objGroupMin = {};
+  for (const insPart of lisParts) objGroupMin[insPart.sGroup] = Math.min(objGroupMin[insPart.sGroup] ?? Infinity, insPart.dMinZ);
+  const lisRanges = lisParts.map((insPart) => ({ dFrom: insPart.dMinZ - objGroupMin[insPart.sGroup], dTo: insPart.dMaxZ - objGroupMin[insPart.sGroup], sColor: insPart.sColor }));
+  const dTop = Math.max(0, ...lisRanges.map((insRange) => insRange.dTo));
+  let iSwaps = 0;
+  for (let dZ = dLayerHeight / 2; dZ < dTop; dZ += dLayerHeight) {
+    const objColors = new Set(lisRanges.filter((insRange) => dZ >= insRange.dFrom && dZ <= insRange.dTo).map((insRange) => insRange.sColor));
+    iSwaps += Math.max(0, objColors.size - 1);
+  }
+  return iSwaps;
+}
+
+// Mesma conta do servidor (server.js getQuote). O servidor recalcula pelo STL na hora do pedido.
+// O fatiador gasta mais que o volume das pecas: purga e tempo em cada troca de cor, brim, suporte.
+function getQuote(dModelGrams, iSwaps) {
+  const insP = insState.insPricing;
+  const dPrinted = dModelGrams * (1 + insP.dMaterialExtra);
+  const dGrams = dPrinted + iSwaps * insP.dPurgePerSwap;
+  const dHours = dPrinted / insP.dPrintGramsPerHour + (iSwaps * insP.dSecondsPerSwap) / 3600;
+  const dCost = dGrams * insP.dPricePerGram + dHours * insP.dKwhPerHour * insP.dKwhPrice;
+  return {
+    dGrams,
+    dHours,
+    dPrice: Math.max(1, Math.round((dCost * (1 + insP.dLoss)) / (1 - insP.dMargin))),
+    iDays: Math.max(1, Math.ceil(dHours / insP.dHoursPerDay) + insP.iExtraDays),
+  };
+}
+
+function formatMoney(dValue) {
+  return dValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+function formatDay(sDate, objOptions = { weekday: 'short', day: 'numeric', month: 'short' }) {
+  return new Date(`${sDate}T12:00:00`).toLocaleDateString('pt-BR', objOptions);
+}
+
+function updateQuote() {
+  if (!insState.insPricing || !insState.dGrams) return;
+  const iColors = new Set(insState.lisParts.map((insPart) => insPart.sColor.toLowerCase())).size;
+  const iSwaps = countSwaps(insState.insPricing.dLayerHeight);
+  insState.insQuote = getQuote(insState.dGrams, iSwaps);
+  const sModel = new URLSearchParams(window.location.search).has('arquivos') ? ` (modelo ${Math.round(insState.dGrams)} g · ${iSwaps} trocas de cor)` : '';
+  document.getElementById('estimateText').textContent = `~${Math.round(insState.insQuote.dGrams)} g de PLA${sModel} · ${iColors} cores · 3 peças`;
+  document.getElementById('priceText').textContent = formatMoney(insState.insQuote.dPrice);
+  document.getElementById('leadText').textContent = `~${Math.round(insState.insQuote.dHours)} h de impressão · fica pronto em ${insState.insQuote.iDays} dias`;
+  document.getElementById('buyBtn').disabled = !insState.lisParts.length;
+}
+
+// ---------- Carrinho ----------
+
+const MAX_CART_ITEMS = 5;
+const lisCart = [];
+
+function getDays(dHours) {
+  const insP = insState.insPricing;
+  return Math.max(1, Math.ceil(dHours / insP.dHoursPerDay) + insP.iExtraDays);
+}
+
+// As placas sao impressas uma depois da outra, cada uma em seus proprios dias.
+function getCartTotals() {
+  const dHours = lisCart.reduce((dSum, insItem) => dSum + insItem.insQuote.dHours, 0);
+  const insP = insState.insPricing;
+  // Cada placa ocupa seus proprios dias de impressao; a folga entra uma vez so.
+  const iPrint = lisCart.reduce((iSum, insItem) => iSum + Math.max(1, Math.ceil(insItem.insQuote.dHours / insP.dHoursPerDay)), 0);
+  return { dHours, iDays: Math.max(1, iPrint + insP.iExtraDays), dPrice: lisCart.reduce((dSum, insItem) => dSum + insItem.insQuote.dPrice, 0) };
+}
+
+function makeThumbnail(objCanvas) {
+  const objThumb = document.createElement('canvas');
+  objThumb.width = 160;
+  objThumb.height = Math.round((160 * objCanvas.height) / objCanvas.width);
+  const objContext = objThumb.getContext('2d');
+  // JPEG nao tem transparencia: sem fundo, a previa fica preta.
+  objContext.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg-viewport').trim() || '#f3f4f6';
+  objContext.fillRect(0, 0, objThumb.width, objThumb.height);
+  objContext.drawImage(objCanvas, 0, 0, objThumb.width, objThumb.height);
+  return objThumb.toDataURL('image/jpeg', 0.8);
+}
+
+// Guarda a placa como esta agora (arquivos de impressao + previa); a pessoa pode montar outra.
+function addToCart() {
+  if (!insState.lisParts.length || !insState.insQuote) return;
+  if (lisCart.length >= MAX_CART_ITEMS) return showToast(`Cabem até ${MAX_CART_ITEMS} placas por pedido. Finalize esta compra e faça outra.`);
+  const lisFiles = insState.lisParts.map((insPart) => ({ sName: `${insPart.sGroup}-${insPart.sName}.stl`, sBase64: bytesToBase64(buildStl([insPart])) }));
+  lisFiles.push({ sName: 'modelo.3mf', sBase64: bytesToBase64(buildThreeMf()) });
+  lisFiles.push({ sName: 'preview.png', sBase64: objRenderer.domElement.toDataURL('image/png').split(',')[1] });
+  lisCart.push({
+    sThumb: makeThumbnail(objRenderer.domElement),
+    insQuote: { ...insState.insQuote },
+    insModel: {
+      sTitle: document.getElementById('inTitle').value,
+      sRunnerName: document.getElementById('inName').value,
+      sRunDate: document.getElementById('inDate').value,
+      sPreset: insState.sPreset,
+      sDimensions: insState.sDimensions,
+      objPartColors: Object.fromEntries(insState.lisParts.map((insPart) => [`${insPart.sGroup}-${insPart.sName}.stl`, insPart.sColor.toLowerCase()])),
+    },
+    lisFiles,
+  });
+  renderCart();
+  const objBadge = document.getElementById('cartBadge');
+  objBadge.classList.remove('pop');
+  void objBadge.offsetWidth;
+  objBadge.classList.add('pop');
+  showToast(lisCart.length === 1
+    ? 'Placa no carrinho (ícone no topo). Para fazer outra, envie outro GPX ou mude as cores e adicione de novo.'
+    : `${lisCart.length} placas no carrinho.`);
+}
+
+function renderCart() {
+  const objBadge = document.getElementById('cartBadge');
+  objBadge.hidden = !lisCart.length;
+  objBadge.textContent = lisCart.length;
+  document.getElementById('cartBtn').setAttribute('aria-label', `Carrinho: ${lisCart.length} placa${lisCart.length === 1 ? '' : 's'}`);
+  document.getElementById('cartEmpty').hidden = lisCart.length > 0;
+  document.getElementById('checkoutBtn').hidden = !lisCart.length;
+  document.getElementById('cartCount').textContent = '';
+  const objItems = document.getElementById('cartItems');
+  objItems.innerHTML = '';
+  for (const insItem of lisCart) {
+    const objRow = document.createElement('div');
+    objRow.className = 'cart-item';
+    const objImg = document.createElement('img');
+    objImg.src = insItem.sThumb;
+    objImg.alt = '';
+    const objText = document.createElement('div');
+    const objTitle = document.createElement('b');
+    objTitle.textContent = insItem.insModel.sTitle || 'Minha Corrida';
+    objText.append(objTitle, `${formatMoney(insItem.insQuote.dPrice)} · ${insItem.insModel.sDimensions}`);
+    const objRemove = document.createElement('button');
+    objRemove.className = 'remove';
+    objRemove.type = 'button';
+    objRemove.textContent = '×';
+    objRemove.title = 'Tirar do carrinho';
+    objRemove.setAttribute('aria-label', `Tirar ${objTitle.textContent} do carrinho`);
+    objRemove.addEventListener('click', () => {
+      lisCart.splice(lisCart.indexOf(insItem), 1);
+      renderCart();
+    });
+    objRow.append(objImg, objText, objRemove);
+    objItems.append(objRow);
+  }
+  if (!lisCart.length) return;
+  const insTotals = getCartTotals();
+  document.getElementById('cartCount').textContent = `${lisCart.length} placa${lisCart.length > 1 ? 's' : ''} · fica pronto em ${insTotals.iDays} dias`;
+  document.getElementById('checkoutBtn').textContent = `Finalizar compra · ${formatMoney(insTotals.dPrice)}`;
+}
+
+window.addEventListener('beforeunload', (objEvent) => {
+  if (!lisCart.length || insCheckout.bLeaving) return;
+  objEvent.preventDefault();
+  objEvent.returnValue = '';
+});
+
+const insCheckout = { sStartDate: '', insAgenda: null };
+
+function showCheckoutStep(sStep) {
+  document.getElementById('stepAgenda').hidden = sStep !== 'agenda';
+  document.getElementById('stepDetails').hidden = sStep !== 'details';
+  document.getElementById('checkoutTitle').textContent = sStep === 'agenda' ? 'Escolha o dia' : 'Seus dados';
+}
+
+async function openCheckout() {
+  if (!lisCart.length) return;
+  const insQuote = getCartTotals();
+  insCheckout.iDays = insQuote.iDays;
+  insCheckout.sStartDate = '';
+  document.getElementById('checkoutSummary').innerHTML = '';
+  const lisSummary = [
+    ['Placas', String(lisCart.length)],
+    ['Prazo', `${insQuote.iDays} dias`],
+    ['Total', formatMoney(insQuote.dPrice)],
+  ];
+  for (const [sLabel, sValue] of lisSummary) {
+    const objItem = document.createElement('span');
+    objItem.append(`${sLabel}: `);
+    const objValue = document.createElement('b');
+    objValue.textContent = sValue;
+    objItem.append(objValue);
+    document.getElementById('checkoutSummary').append(objItem);
+  }
+  const objList = document.createElement('div');
+  objList.className = 'checkout-items';
+  for (const insItem of lisCart) {
+    const objLine = document.createElement('span');
+    objLine.textContent = `• ${insItem.insModel.sTitle || 'Minha Corrida'} (${insItem.insModel.sDimensions}) · ${formatMoney(insItem.insQuote.dPrice)}`;
+    objList.append(objLine);
+  }
+  document.getElementById('checkoutSummary').append(objList);
+  document.getElementById('agendaIntro').textContent = lisCart.length > 1
+    ? `As ${lisCart.length} placas são feitas uma depois da outra e ocupam ${insQuote.iDays} dias. Escolha o dia em que a produção começa; mostramos quando fica tudo pronto.`
+    : `A produção da sua placa ocupa ${insQuote.iDays} dias. Escolha o dia em que ela começa; mostramos quando fica pronta.`;
+  document.getElementById('pickText').textContent = '';
+  document.getElementById('toDetails').disabled = true;
+  showCheckoutStep('agenda');
+  document.getElementById('checkout').hidden = false;
+  await loadAgenda();
+}
+
+async function loadAgenda() {
+  const objCalendar = document.getElementById('calendar');
+  objCalendar.innerHTML = '<div class="spinner small"></div>';
+  try {
+    const objResponse = await fetch(`/api/agenda?dias=${insCheckout.iDays}`);
+    if (!objResponse.ok) throw new Error((await objResponse.json()).sError || 'Não foi possível carregar a agenda.');
+    insCheckout.insAgenda = await objResponse.json();
+    renderCalendar();
+  } catch (objError) {
+    objCalendar.textContent = objError.message;
+  }
+}
+
+function renderCalendar() {
+  const objCalendar = document.getElementById('calendar');
+  objCalendar.innerHTML = '';
+  const lisDays = insCheckout.insAgenda.lisDays;
+  if (!lisDays.some((insDay) => insDay.bAvailable)) {
+    objCalendar.textContent = 'A agenda está lotada nas próximas semanas. Chame a gente no WhatsApp para encaixar seu pedido.';
+    return;
+  }
+  const insPicked = lisDays.find((insDay) => insDay.sDate === insCheckout.sStartDate);
+  const objByMonth = new Map();
+  for (const insDay of lisDays) {
+    const sMonth = insDay.sDate.slice(0, 7);
+    if (!objByMonth.has(sMonth)) objByMonth.set(sMonth, []);
+    objByMonth.get(sMonth).push(insDay);
+  }
+  for (const [sMonth, lisMonthDays] of objByMonth) {
+    const objMonth = document.createElement('div');
+    objMonth.className = 'cal-month';
+    const objTitle = document.createElement('h4');
+    const sMonthName = formatDay(`${sMonth}-01`, { month: 'long', year: 'numeric' });
+    objTitle.textContent = sMonthName.charAt(0).toUpperCase() + sMonthName.slice(1);
+    const objGrid = document.createElement('div');
+    objGrid.className = 'cal-grid';
+    for (const sWeek of ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']) {
+      const objWeek = document.createElement('span');
+      objWeek.className = 'cal-week';
+      objWeek.textContent = sWeek;
+      objGrid.append(objWeek);
+    }
+    const iFirstWeekday = new Date(`${lisMonthDays[0].sDate}T12:00:00`).getDay();
+    for (let i = 0; i < iFirstWeekday; i++) objGrid.append(document.createElement('span'));
+    for (const insDay of lisMonthDays) {
+      const objDay = document.createElement('button');
+      objDay.type = 'button';
+      objDay.textContent = Number(insDay.sDate.slice(8));
+      objDay.className = `cal-day ${insDay.bAvailable ? 'free' : 'busy'}`;
+      objDay.disabled = !insDay.bAvailable;
+      objDay.title = insDay.bAvailable ? `Começa ${formatDay(insDay.sDate)} · pronta ${formatDay(insDay.sEndDate)}` : 'Sem vaga para o seu prazo';
+      if (insPicked && insDay.sDate >= insPicked.sDate && insDay.sDate <= insPicked.sEndDate) objDay.classList.add('in-range');
+      if (insPicked && insDay.sDate === insPicked.sDate) objDay.classList.add('picked');
+      objDay.addEventListener('click', () => {
+        insCheckout.sStartDate = insDay.sDate;
+        document.getElementById('pickText').innerHTML = '';
+        const objStrong = document.createElement('b');
+        objStrong.textContent = formatDay(insDay.sEndDate, { weekday: 'long', day: 'numeric', month: 'long' });
+        document.getElementById('pickText').append(`Produção a partir de ${formatDay(insDay.sDate, { weekday: 'long', day: 'numeric', month: 'long' })}. Fica pronta até `, objStrong, '.');
+        document.getElementById('toDetails').disabled = false;
+        renderCalendar();
+      });
+      objGrid.append(objDay);
+    }
+    objMonth.append(objTitle, objGrid);
+    objCalendar.append(objMonth);
+  }
+}
+
+function bytesToBase64(lisBytes) {
+  let sBinary = '';
+  for (let i = 0; i < lisBytes.length; i += 0x8000) sBinary += String.fromCharCode.apply(null, lisBytes.subarray(i, i + 0x8000));
+  return btoa(sBinary);
+}
+
+async function submitOrder(objEvent) {
+  objEvent.preventDefault();
+  const objButton = document.getElementById('payBtn');
+  objButton.disabled = true;
+  objButton.textContent = 'Preparando o pedido…';
+  try {
+    const objResponse = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sStartDate: insCheckout.sStartDate,
+        insCustomer: { sName: document.getElementById('ckName').value, sPhone: document.getElementById('ckPhone').value },
+        sNotes: document.getElementById('ckNotes').value,
+        lisItems: lisCart.map((insItem) => ({ insModel: insItem.insModel, lisFiles: insItem.lisFiles })),
+      }),
+    });
+    const insResult = await objResponse.json();
+    if (objResponse.status === 409) {
+      showToast(insResult.sError);
+      insCheckout.sStartDate = '';
+      document.getElementById('toDetails').disabled = true;
+      document.getElementById('pickText').textContent = '';
+      showCheckoutStep('agenda');
+      await loadAgenda();
+      return;
+    }
+    if (!objResponse.ok) throw new Error(insResult.sError || 'Não foi possível criar o pedido.');
+    objButton.textContent = 'Abrindo o pagamento…';
+    insCheckout.bLeaving = true;
+    window.location.href = insResult.sRedirectUrl;
+  } catch (objError) {
+    showToast(objError.message);
+  } finally {
+    objButton.disabled = false;
+    if (objButton.textContent !== 'Abrindo o pagamento…') objButton.textContent = 'Ir para o pagamento';
+  }
+}
+
+document.getElementById('buyBtn').addEventListener('click', addToCart);
+document.getElementById('checkoutBtn').addEventListener('click', () => {
+  toggleCart(false);
+  openCheckout();
+});
+
+function toggleCart(bOpen) {
+  const objCart = document.getElementById('cart');
+  objCart.hidden = !bOpen;
+  document.getElementById('cartBtn').setAttribute('aria-expanded', String(bOpen));
+}
+document.getElementById('cartBtn').addEventListener('click', () => toggleCart(document.getElementById('cart').hidden));
+document.getElementById('cartClose').addEventListener('click', () => toggleCart(false));
+renderCart();
+// Clicar fora fecha o carrinho.
+document.addEventListener('click', (objEvent) => {
+  if (document.getElementById('cart').hidden) return;
+  if (objEvent.target.closest('#cart, #cartBtn, .remove')) return;
+  toggleCart(false);
+});
+document.getElementById('checkoutClose').addEventListener('click', () => { document.getElementById('checkout').hidden = true; });
+document.getElementById('checkout').addEventListener('click', (objEvent) => { if (objEvent.target.id === 'checkout') objEvent.currentTarget.hidden = true; });
+document.addEventListener('keydown', (objEvent) => {
+  if (objEvent.key !== 'Escape') return;
+  document.getElementById('checkout').hidden = true;
+  toggleCart(false);
+});
+document.getElementById('toDetails').addEventListener('click', () => {
+  showCheckoutStep('details');
+  document.getElementById('ckName').focus();
+});
+document.getElementById('backToAgenda').addEventListener('click', () => showCheckoutStep('agenda'));
+document.getElementById('stepDetails').addEventListener('submit', submitOrder);
+
+fetch('/api/config')
+  .then((objResponse) => objResponse.json())
+  .then((insConfig) => {
+    insState.insPricing = insConfig.insPricing;
+    insState.lisPalette = insConfig.lisPalette;
+    snapColorsToPalette();
+    renderColorPickers();
+    if (insState.lisParts.length) scheduleBuild(0);
+    updateQuote();
+  })
+  .catch(() => showToast('Não foi possível carregar a tabela de preços. Recarregue a página.'));
+
 // ---------- Inicializacao ----------
 
 function startAfterFont(objFont, bAscii) {
@@ -1589,6 +2004,8 @@ function startAfterFont(objFont, bAscii) {
   if (objParams.get('montado') === '0') document.getElementById('assembledToggle').click();
   // Acesso para depuracao pelo console: ?debug=1
   if (objParams.has('debug')) window.rota3d = { insState, buildThreeMf, getPlateLayout };
+  // Arquivos de impressao so para voce: ?arquivos=1
+  if (objParams.has('arquivos')) document.getElementById('fileTools').hidden = false;
   if (objParams.has('exemplo')) document.getElementById('loadSample').click();
   else scheduleBuild(0);
 }

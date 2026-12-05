@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel · Rota3D</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    body { background: var(--bg-soft); min-height: 100%; }
+    [hidden] { display: none !important; }
+    .admin-top { display: flex; gap: 6px; align-items: center; }
+    .tab { border: 0; background: transparent; padding: 8px 12px; border-radius: 8px; font-weight: 500; color: var(--muted); }
+    .tab.active { background: var(--accent-soft); color: var(--accent); }
+    .admin-main { padding: 20px; }
+    .admin-login { max-width: 340px; margin: 80px auto; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 24px; display: grid; gap: 12px; }
+    .admin-login input, .cfg input, .cfg textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font: inherit; color: inherit; }
+    .notice { padding: 10px 14px; border-radius: 10px; background: #fff4e5; color: #8a5300; font-size: 13px; margin-bottom: 14px; }
+    :root[data-theme="dark"] .notice { background: #3a2a10; color: #ffcc80; }
+    .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 12px; align-items: start; }
+    .col { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px; min-height: 200px; }
+    .col.over { border-color: var(--accent); background: var(--accent-soft); }
+    .col-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 13px; margin: 2px 4px 10px; }
+    .col-head i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .count { font-weight: 500; color: var(--muted); font-size: 12px; }
+    .card { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; cursor: grab; font-size: 12px; display: grid; gap: 4px; }
+    .card:hover { border-color: var(--accent); }
+    .card.dragging { opacity: .4; }
+    .card img { width: 100%; height: 90px; object-fit: cover; border-radius: 6px; background: var(--bg-viewport); }
+    .card b { font-size: 13px; }
+    .badges { display: flex; gap: 4px; flex-wrap: wrap; }
+    .badge { padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; background: var(--bg-soft); color: var(--muted); }
+    .badge.ok { background: #e3f4e6; color: #2e7d32; }
+    .badge.warn { background: #fdecea; color: #c62828; }
+    .panel-box { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; font-size: 12px; }
+    .bar { display: flex; gap: 3px; }
+    .bar span { flex: 1; min-width: 28px; height: 22px; border-radius: 5px; background: var(--bg-soft); font-size: 10px; display: grid; place-items: center; color: #fff; overflow: hidden; white-space: nowrap; padding: 0 4px; }
+    .bar span.busy { background: var(--accent); }
+    .cfg { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+    .cfg label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+    .stage-cfg { display: grid; grid-template-columns: 180px 90px 1fr; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .stage-cfg label { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+    .drawer { position: fixed; inset: 0 0 0 auto; width: min(420px, 100%); background: var(--bg); border-left: 1px solid var(--line); padding: 20px; overflow-y: auto; z-index: 40; box-shadow: -10px 0 40px rgba(0,0,0,.15); }
+    .drawer[hidden] { display: none; }
+    .drawer dl { display: grid; grid-template-columns: 120px 1fr; gap: 6px 10px; font-size: 13px; }
+    .drawer dt { color: var(--muted); }
+    .drawer dd { margin: 0; overflow-wrap: anywhere; }
+    .drawer a { color: var(--accent); }
+    .drawer-item { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 4px; }
+    .drawer-item img { width: 100%; max-height: 160px; object-fit: cover; border-radius: 8px; background: var(--bg-viewport); margin-bottom: 8px; }
+    .history { font-size: 12px; color: var(--muted); padding-left: 16px; }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .row-actions button, .row-actions a { width: auto; padding: 8px 12px; margin: 0; }
+    .palette { display: grid; gap: 6px; margin-bottom: 8px; }
+    .palette-row { display: grid; grid-template-columns: 80px 48px minmax(0, 260px) auto; gap: 8px; align-items: center; justify-content: start; }
+    .palette-row.off input[type="color"], .palette-row.off input:not([type]) { opacity: .4; }
+    .palette-active { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+    .palette-row input[type="color"] { height: 36px; padding: 2px; }
+    .palette-row .secondary { margin: 0; width: auto; padding: 8px 12px; }
+    .qr { width: 240px; height: 240px; image-rendering: pixelated; background: #fff; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">R3D</span>Painel</div>
+    <nav class="admin-top" id="tabs" hidden>
+      <button class="tab active" data-tab="kanban">Pedidos</button>
+      <button class="tab" data-tab="agenda">Agenda</button>
+      <button class="tab" data-tab="clientes">Clientes</button>
+      <button class="tab" data-tab="cores">Cores</button>
+      <button class="tab" data-tab="config">Preço e prazos</button>
+      <button class="tab" data-tab="whatsapp">WhatsApp</button>
+      <button class="tab" id="logout">Sair</button>
+    </nav>
+  </header>
+
+  <form class="admin-login" id="login">
+    <strong>Entrar no painel</strong>
+    <input type="password" id="password" placeholder="Senha do painel (ADMIN_PASSWORD)" autocomplete="current-password" required>
+    <button class="primary" type="submit">Entrar</button>
+  </form>
+
+  <main class="admin-main" id="app" hidden>
+    <div id="notices"></div>
+    <section data-view="kanban"><div class="board" id="board"></div></section>
+    <section data-view="agenda" hidden><div class="panel-box" id="agenda"></div></section>
+    <section data-view="clientes" hidden><div class="panel-box" id="clients"></div></section>
+    <section data-view="cores" hidden><div class="panel-box" id="colors"></div></section>
+    <section data-view="config" hidden><form class="panel-box" id="config"></form></section>
+    <section data-view="whatsapp" hidden><div class="panel-box" id="whatsapp"></div></section>
+  </main>
+
+  <aside class="drawer" id="drawer" hidden></aside>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let sPassword = sessionStorage.getItem('rota3dAdmin') || '';
+    let insData = null;
+    let sDragId = '';
+    let objQrTimer = null;
+
+    function showToast(sText) {
+      const objToast = document.getElementById('toast');
+      objToast.textContent = sText;
+      objToast.classList.add('show');
+      clearTimeout(objToast.iTimer);
+      objToast.iTimer = setTimeout(() => objToast.classList.remove('show'), 5000);
+    }
+
+    function el(sTag, sClass, sText) {
+      const objEl = document.createElement(sTag);
+      if (sClass) objEl.className = sClass;
+      if (sText !== undefined && sText !== null) objEl.textContent = sText;
+      return objEl;
+    }
+
+    const money = (dValue) => Number(dValue || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const day = (sDate) => (sDate ? new Date(`${sDate}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '—');
+    const addDays = (sDate, iDays) => { const objDate = new Date(`${sDate}T12:00:00Z`); objDate.setUTCDate(objDate.getUTCDate() + iDays); return objDate.toISOString().slice(0, 10); };
+
+    async function api(sUrl, insOptions = {}) {
+      const objResponse = await fetch(sUrl, {
+        method: insOptions.sMethod || 'GET',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Password': sPassword },
+        body: insOptions.insBody ? JSON.stringify(insOptions.insBody) : undefined,
+      });
+      const insResult = await objResponse.json().catch(() => ({}));
+      if (objResponse.status === 401) {
+        logout();
+        throw new Error('Senha incorreta.');
+      }
+      if (!objResponse.ok) throw new Error(insResult.sError || 'Algo deu errado.');
+      return insResult;
+    }
+
+    function logout() {
+      sPassword = '';
+      sessionStorage.removeItem('rota3dAdmin');
+      document.getElementById('login').hidden = false;
+      document.getElementById('app').hidden = true;
+      document.getElementById('tabs').hidden = true;
+    }
+
+    async function refresh() {
+      insData = await api('/api/admin/orders');
+      document.getElementById('login').hidden = true;
+      document.getElementById('app').hidden = false;
+      document.getElementById('tabs').hidden = false;
+      renderNotices();
+      renderBoard();
+      renderAgenda();
+      renderClients();
+    }
+
+    function renderNotices() {
+      const objBox = document.getElementById('notices');
+      objBox.innerHTML = '';
+      const insStatus = insData.insStatus;
+      const lisNotes = [];
+      if (!insStatus.bInfinitePay) lisNotes.push('InfinitePay não configurada: os pagamentos estão em modo de teste (INFINITEPAY_HANDLE no .env).');
+      if (!insStatus.bCore) lisNotes.push('Core do FlowGB não configurado: pedidos ficam em data/orders.json e o WhatsApp só aparece no terminal.');
+      for (const sNote of lisNotes) objBox.append(el('div', 'notice', sNote));
+    }
+
+    function stageOf(sKey) {
+      return insData.insConfig.lisStages.find((insStage) => insStage.sKey === sKey);
+    }
+
+    function renderBoard() {
+      const objBoard = document.getElementById('board');
+      objBoard.innerHTML = '';
+      for (const insStage of insData.insConfig.lisStages) {
+        const lisOrders = insData.lisOrders.filter((insOrder) => insOrder.sStage === insStage.sKey);
+        const objCol = el('div', 'col');
+        objCol.dataset.stage = insStage.sKey;
+        const objHead = el('div', 'col-head');
+        const objName = el('span');
+        const objDot = el('i');
+        objDot.style.background = insStage.sColor;
+        objName.append(objDot, insStage.sLabel);
+        objHead.append(objName, el('span', 'count', `${lisOrders.length}${insStage.bNotify ? ' · 💬' : ''}`));
+        objHead.title = insStage.bNotify ? 'Ao soltar um pedido aqui, o cliente recebe a mensagem desta etapa no WhatsApp.' : 'Sem mensagem automática.';
+        objCol.append(objHead);
+        for (const insOrder of lisOrders) objCol.append(renderCard(insOrder));
+        objCol.addEventListener('dragover', (objEvent) => { objEvent.preventDefault(); objCol.classList.add('over'); });
+        objCol.addEventListener('dragleave', () => objCol.classList.remove('over'));
+        objCol.addEventListener('drop', (objEvent) => {
+          objEvent.preventDefault();
+          objCol.classList.remove('over');
+          if (sDragId) moveOrder(sDragId, insStage.sKey);
+        });
+        objBoard.append(objCol);
+      }
+    }
+
+    function renderCard(insOrder) {
+      const objCard = el('div', 'card');
+      objCard.draggable = true;
+      if (insOrder.lisFiles.includes('preview.png')) {
+        const objImg = el('img');
+        objImg.src = `/api/orders/${insOrder.sId}/preview.png`;
+        objImg.alt = '';
+        objImg.loading = 'lazy';
+        objCard.append(objImg);
+      }
+      objCard.append(el('b', '', `#${insOrder.iNumber} · ${insOrder.insCustomer.sName}`));
+      objCard.append(el('span', 'muted', insOrder.insModel.sTitle || '—'));
+      objCard.append(el('span', '', `${day(insOrder.sStartDate)} → ${day(insOrder.sEndDate)} · ${money(insOrder.dPrice)}`));
+      const objBadges = el('div', 'badges');
+      objBadges.append(el('span', `badge ${insOrder.insPayment.sStatus === 'pago' ? 'ok' : ''}`, insOrder.insPayment.sStatus === 'pago' ? 'pago' : 'não pago'));
+      if (insOrder.bHoldExpired) objBadges.append(el('span', 'badge', 'reserva expirada'));
+      if (insOrder.bConflict) objBadges.append(el('span', 'badge warn', 'data lotada'));
+      if (insOrder.lisItems && insOrder.lisItems.length > 1) objBadges.append(el('span', 'badge', `${insOrder.lisItems.length} placas`));
+      if (insOrder.sNotes) objBadges.append(el('span', 'badge', 'obs.'));
+      objCard.append(objBadges);
+      objCard.addEventListener('dragstart', () => { sDragId = insOrder.sId; objCard.classList.add('dragging'); });
+      objCard.addEventListener('dragend', () => { sDragId = ''; objCard.classList.remove('dragging'); });
+      objCard.addEventListener('click', () => openDrawer(insOrder.sId));
+      return objCard;
+    }
+
+    async function moveOrder(sId, sStage) {
+      const insOrder = insData.lisOrders.find((insItem) => insItem.sId === sId);
+      if (!insOrder || insOrder.sStage === sStage) return;
+      const insStage = stageOf(sStage);
+      if (sStage === 'cancelado' && !confirm(`Cancelar o pedido #${insOrder.iNumber}? A data dele volta a ficar livre na agenda.`)) return;
+      if (insOrder.insPayment.sStatus !== 'pago' && !['cancelado', 'aguardando_pagamento'].includes(sStage)
+        && !confirm(`O pedido #${insOrder.iNumber} ainda não foi pago. Mover mesmo assim?`)) return;
+      try {
+        const insResult = await api(`/api/admin/orders/${sId}/stage`, { sMethod: 'PATCH', insBody: { sStage } });
+        const sWhats = insResult.insNotify ? (insResult.insNotify.bSent ? 'mensagem enviada no WhatsApp' : `WhatsApp: ${insResult.insNotify.sInfo}`) : 'sem mensagem';
+        showToast(`#${insOrder.iNumber} → ${insStage.sLabel} (${sWhats})`);
+        await refresh();
+      } catch (objError) {
+        showToast(objError.message);
+      }
+    }
+
+    function openDrawer(sId) {
+      const insOrder = insData.lisOrders.find((insItem) => insItem.sId === sId);
+      const objDrawer = document.getElementById('drawer');
+      objDrawer.innerHTML = '';
+      const objClose = el('button', 'checkout-close', '×');
+      objClose.addEventListener('click', () => { objDrawer.hidden = true; });
+      objDrawer.append(objClose, el('div', 'eyebrow', `Pedido #${insOrder.iNumber}`), el('h2', '', insOrder.insModel.sTitle || 'Placa 3D'));
+      const sPhone = insOrder.insCustomer.sPhone.replace(/\D/g, '');
+      const objDl = el('dl');
+      const lisRows = [
+        ['Cliente', insOrder.insCustomer.sName],
+        ['WhatsApp', null],
+        ['Etapa', (stageOf(insOrder.sStage) || {}).sLabel],
+        ['Produção', `${day(insOrder.sStartDate)} a ${day(insOrder.sEndDate)} (${insOrder.iDays} dias)`],
+        ['Estimativa total', `${insOrder.dGrams} g · ${insOrder.dHours} h`],
+        ['Valor', money(insOrder.dPrice)],
+        ['Pagamento', `${insOrder.insPayment.sStatus}${insOrder.insPayment.sCaptureMethod ? ` (${insOrder.insPayment.sCaptureMethod})` : ''}`],
+        ['Observação', insOrder.sNotes || '—'],
+      ];
+      for (const [sLabel, sValue] of lisRows) {
+        objDl.append(el('dt', '', sLabel));
+        const objDd = el('dd', '', sValue);
+        if (sLabel === 'WhatsApp') {
+          const objLink = el('a', '', insOrder.insCustomer.sPhone);
+          objLink.href = `https://wa.me/${sPhone.length <= 11 ? `55${sPhone}` : sPhone}`;
+          objLink.target = '_blank';
+          objDd.append(objLink);
+        }
+        objDl.append(objDd);
+      }
+      objDrawer.append(objDl);
+      // Cada placa com previa, dados, cores e arquivos de impressao. Pedidos antigos tem uma placa so.
+      const lisItems = insOrder.lisItems || [{ iIndex: 0, insModel: insOrder.insModel, dModelGrams: insOrder.dModelGrams, iSwaps: insOrder.iSwaps, dGrams: insOrder.dGrams, dHours: insOrder.dHours, dPrice: insOrder.dPrice, lisFiles: insOrder.lisFiles.filter((sName) => sName !== 'preview.png') }];
+      for (const insItem of lisItems) {
+        const objItem = el('div', 'drawer-item');
+        objItem.append(el('h4', '', `${lisItems.length > 1 ? `Placa ${insItem.iIndex} · ` : ''}${insItem.insModel.sTitle || 'Placa 3D'}`));
+        const sPreview = insItem.iIndex ? `p${insItem.iIndex}-preview.png` : 'preview.png';
+        if (insOrder.lisFiles.includes(sPreview)) {
+          const objImg = el('img');
+          objImg.src = `/api/orders/${insOrder.sId}/preview.png${insItem.iIndex ? `?placa=${insItem.iIndex}` : ''}`;
+          objImg.alt = '';
+          objItem.append(objImg);
+        }
+        const objItemDl = el('dl');
+        for (const [sLabel, sValue] of [
+          ['Formato', `${insItem.insModel.sPreset || '—'} · ${insItem.insModel.sDimensions || ''}`],
+          ['Nome na placa', insItem.insModel.sRunnerName || '—'],
+          ['Data na placa', insItem.insModel.sRunDate || '—'],
+          ['Estimativa', `${insItem.dModelGrams ? `modelo ${insItem.dModelGrams} g → ` : ''}${insItem.dGrams} g · ${insItem.dHours} h${insItem.iSwaps !== undefined ? ` · ${insItem.iSwaps} trocas` : ''} · ${money(insItem.dPrice)}`],
+          ['Cores', (insItem.insModel.lisParts || []).map((insPart) => `${insPart.sFile.replace(/^p\d+-/, '').replace(/\.stl$/, '')}: ${insPart.sColorName}`).join(' · ') || '—'],
+        ]) objItemDl.append(el('dt', '', sLabel), el('dd', '', sValue));
+        objItem.append(objItemDl);
+        const objFiles = el('div', 'row-actions');
+        for (const sFile of insItem.lisFiles.filter((sName) => !sName.endsWith('preview.png'))) {
+          const objLink = el('a', 'secondary', sFile.replace(/^p\d+-/, ''));
+          objLink.href = '#';
+          objLink.addEventListener('click', (objEvent) => { objEvent.preventDefault(); downloadFile(insOrder, sFile); });
+          objFiles.append(objLink);
+        }
+        objItem.append(objFiles);
+        objDrawer.append(objItem);
+      }
+      const objActions = el('div', 'row-actions');
+      if (insOrder.insPayment.sReceiptUrl) {
+        const objLink = el('a', 'secondary', 'Comprovante');
+        objLink.href = insOrder.insPayment.sReceiptUrl;
+        objLink.target = '_blank';
+        objActions.append(objLink);
+      }
+      if (insOrder.insPayment.sStatus !== 'pago' && insData.insStatus.bInfinitePay) {
+        const objCheck = el('button', 'secondary', 'Conferir pagamento');
+        objCheck.addEventListener('click', async () => {
+          try {
+            const insResult = await api(`/api/admin/orders/${insOrder.sId}/check`, { sMethod: 'POST' });
+            showToast(insResult.insPayment.sStatus === 'pago' ? 'Pagamento confirmado!' : 'Ainda não consta pagamento na InfinitePay.');
+            await refresh();
+            openDrawer(insOrder.sId);
+          } catch (objError) {
+            showToast(objError.message);
+          }
+        });
+        objActions.append(objCheck);
+      }
+      objDrawer.append(objActions, el('h4', '', 'Histórico'));
+      const objHistory = el('ul', 'history');
+      for (const insItem of insOrder.lisHistory) {
+        objHistory.append(el('li', '', `${new Date(insItem.sAt).toLocaleString('pt-BR')} · ${insItem.sEvent} → ${(stageOf(insItem.sStage) || {}).sLabel || insItem.sStage}${insItem.sWhatsApp ? ` · WhatsApp: ${insItem.sWhatsApp}` : ''}`));
+      }
+      objDrawer.append(objHistory);
+      objDrawer.hidden = false;
+    }
+
+    async function downloadFile(insOrder, sFile) {
+      const objResponse = await fetch(`/api/admin/orders/${insOrder.sId}/files/${encodeURIComponent(sFile)}`, { headers: { 'X-Admin-Password': sPassword } });
+      if (!objResponse.ok) return showToast('Arquivo não encontrado.');
+      const objUrl = URL.createObjectURL(await objResponse.blob());
+      const objLink = document.createElement('a');
+      objLink.href = objUrl;
+      objLink.download = `pedido-${insOrder.iNumber}-${sFile}`;
+      objLink.click();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+    }
+
+    function isOccupying(insOrder) {
+      return insOrder.sStage !== 'cancelado' && !(insOrder.sStage === 'aguardando_pagamento' && insOrder.bHoldExpired);
+    }
+
+    function renderAgenda() {
+      const objBox = document.getElementById('agenda');
+      objBox.innerHTML = '';
+      const iCapacity = insData.insConfig.iCapacity;
+      objBox.append(el('p', 'muted', `Capacidade: ${iCapacity} pedido(s) ao mesmo tempo. Mude em "Preço e prazos". Cada linha é um dia; cada bloco, uma vaga.`));
+      const objTable = el('table');
+      objTable.innerHTML = '<tr><th style="width:110px">Dia</th><th>Vagas</th></tr>';
+      const lisActive = insData.lisOrders.filter(isOccupying);
+      const objClosed = new Set(insData.insConfig.lisClosedDates);
+      for (let i = 0; i < 30; i++) {
+        const sDate = addDays(insData.sToday, i);
+        const lisOn = lisActive.filter((insOrder) => insOrder.sStartDate <= sDate && insOrder.sEndDate >= sDate);
+        const objRow = el('tr');
+        objRow.append(el('td', '', new Date(`${sDate}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })));
+        const objCell = el('td');
+        const objBar = el('div', 'bar');
+        if (objClosed.has(sDate)) objBar.append(el('span', '', 'fechado'));
+        for (let k = 0; k < Math.max(iCapacity, lisOn.length); k++) {
+          const insOrder = lisOn[k];
+          const objSlot = el('span', insOrder ? 'busy' : '', insOrder ? `#${insOrder.iNumber} ${insOrder.insCustomer.sName.split(' ')[0]}` : '');
+          if (insOrder) {
+            objSlot.style.background = (stageOf(insOrder.sStage) || {}).sColor;
+            objSlot.style.cursor = 'pointer';
+            objSlot.addEventListener('click', () => openDrawer(insOrder.sId));
+          }
+          objBar.append(objSlot);
+        }
+        objCell.append(objBar);
+        objRow.append(objCell);
+        objTable.append(objRow);
+      }
+      objBox.append(objTable);
+    }
+
+    function renderClients() {
+      const objBox = document.getElementById('clients');
+      objBox.innerHTML = '';
+      const objByPhone = new Map();
+      for (const insOrder of insData.lisOrders) {
+        const sKey = insOrder.insCustomer.sPhone.replace(/\D/g, '').slice(-11);
+        if (!objByPhone.has(sKey)) objByPhone.set(sKey, { sName: insOrder.insCustomer.sName, sPhone: insOrder.insCustomer.sPhone, lisOrders: [] });
+        objByPhone.get(sKey).lisOrders.push(insOrder);
+      }
+      const objTable = el('table');
+      objTable.innerHTML = '<tr><th>Cliente</th><th>WhatsApp</th><th>Pedidos</th><th>Total pago</th><th>Último pedido</th></tr>';
+      const lisClients = [...objByPhone.values()].sort((insA, insB) => insB.lisOrders.length - insA.lisOrders.length);
+      for (const insClient of lisClients) {
+        const lisPaid = insClient.lisOrders.filter((insOrder) => insOrder.insPayment.sStatus === 'pago');
+        const insLast = [...insClient.lisOrders].sort((insA, insB) => insB.sCreatedAt.localeCompare(insA.sCreatedAt))[0];
+        const objRow = el('tr');
+        objRow.append(
+          el('td', '', insClient.sName),
+          el('td', '', insClient.sPhone),
+          el('td', '', `${insClient.lisOrders.length} (${lisPaid.length} pagos)`),
+          el('td', '', money(lisPaid.reduce((dSum, insOrder) => dSum + insOrder.dPrice, 0))),
+          el('td', '', `#${insLast.iNumber} · ${new Date(insLast.sCreatedAt).toLocaleDateString('pt-BR')}`),
+        );
+        objRow.style.cursor = 'pointer';
+        objRow.addEventListener('click', () => openDrawer(insLast.sId));
+        objTable.append(objRow);
+      }
+      if (!lisClients.length) objBox.append(el('p', 'muted', 'Nenhum pedido ainda.'));
+      else objBox.append(objTable);
+    }
+
+    const CONFIG_FIELDS = [
+      ['dPricePerGram', 'Filamento (R$ por grama)', 0.01],
+      ['dKwhPerHour', 'Consumo da impressora (kWh por hora)', 0.01],
+      ['dKwhPrice', 'Preço do kWh (R$)', 0.01],
+      ['dLoss', 'Perda (0.4 = 40%)', 0.05],
+      ['dMargin', 'Margem (0.5 = 50%)', 0.05],
+      ['dPurgePerSwap', 'Purga por troca de cor (g)', 0.05],
+      ['dSecondsPerSwap', 'Tempo por troca de cor (segundos)', 5],
+      ['dMaterialExtra', 'Brim/suporte a mais (0.05 = 5%)', 0.01],
+      ['dPrintGramsPerHour', 'Velocidade sem trocas (g/h)', 0.5],
+      ['dLayerHeight', 'Altura da camada (mm)', 0.02],
+      ['dHoursPerDay', 'Horas de impressão por dia de prazo', 0.5],
+      ['iExtraDays', 'Dias extras de folga', 1],
+      ['iCapacity', 'Pedidos ao mesmo tempo', 1],
+      ['iLeadDays', 'Primeiro dia disponível (dias a partir de hoje)', 1],
+      ['iScheduleDays', 'Dias mostrados na agenda', 1],
+      ['iHoldMinutes', 'Reserva enquanto não paga (minutos)', 5],
+    ];
+
+    function renderConfig() {
+      const insConfig = insData.insConfig;
+      const objForm = document.getElementById('config');
+      objForm.innerHTML = '';
+      objForm.append(el('h3', '', 'Preço e prazo'));
+      objForm.append(el('p', 'muted small', 'O site conta as trocas de cor de cada placa (em cada camada com k cores o Bambu troca k − 1 vezes). gramas = modelo × (1 + brim) + trocas × purga. horas = modelo × (1 + brim) ÷ velocidade + trocas × tempo por troca. preço = ((gramas × filamento + horas × kWh/h × preço do kWh) × (1 + perda)) ÷ (1 − margem). Prazo = arredondar para cima (horas ÷ horas por dia) + dias extras.'));
+      const objGrid = el('div', 'cfg');
+      for (const [sKey, sLabel, dStep] of CONFIG_FIELDS) {
+        const objLabel = el('label', '', sLabel);
+        const objInput = el('input');
+        objInput.type = 'number';
+        objInput.step = dStep;
+        objInput.min = 0;
+        objInput.name = sKey;
+        objInput.value = insConfig[sKey];
+        objInput.addEventListener('input', updateExample);
+        objLabel.append(objInput);
+        objGrid.append(objLabel);
+      }
+      const objClosed = el('label', '', 'Dias fechados (AAAA-MM-DD, separados por vírgula)');
+      const objClosedInput = el('input');
+      objClosedInput.name = 'lisClosedDates';
+      objClosedInput.value = insConfig.lisClosedDates.join(', ');
+      objClosed.append(objClosedInput);
+      objGrid.append(objClosed);
+      objForm.append(objGrid, el('p', '', ''));
+      objForm.lastChild.id = 'example';
+
+      // Calibracao: compara o peso do modelo (site com ?arquivos=1) com o que o Bambu Studio mostrou.
+      objForm.append(el('h3', '', 'Calibrar com o Bambu Studio'));
+      objForm.append(el('p', 'muted small', 'Abra o site com ?arquivos=1, monte uma placa e anote "modelo X g · N trocas de cor". Baixe o 3MF, fatie no Bambu e anote o peso total e o tempo. A calculadora acha a purga e o tempo de cada troca; a velocidade e o brim ficam como estão. Confira e clique em Salvar.'));
+      const objCalib = el('div', 'cfg');
+      for (const [sId, sLabel] of [['calModel', 'Peso do modelo no site (g)'], ['calSwaps', 'Trocas de cor no site'], ['calBambu', 'Peso no Bambu Studio (g)'], ['calTime', 'Tempo no Bambu (horas, ex.: 5.5)']]) {
+        const objLabel = el('label', '', sLabel);
+        const objInput = el('input');
+        objInput.type = 'number';
+        objInput.step = '0.01';
+        objInput.id = sId;
+        objLabel.append(objInput);
+        objCalib.append(objLabel);
+      }
+      const objCalcButton = el('button', 'secondary', 'Calcular');
+      objCalcButton.type = 'button';
+      objCalcButton.style.alignSelf = 'end';
+      objCalcButton.addEventListener('click', () => {
+        const dModel = Number(document.getElementById('calModel').value);
+        const iSwaps = Number(document.getElementById('calSwaps').value);
+        const dBambu = Number(document.getElementById('calBambu').value);
+        const dTime = Number(document.getElementById('calTime').value);
+        if (!(dModel > 0 && dBambu > 0)) return showToast('Informe o peso do modelo e o peso do Bambu.');
+        const dPrinted = dModel * (1 + Number(objForm.elements.dMaterialExtra.value));
+        if (iSwaps > 0) {
+          objForm.elements.dPurgePerSwap.value = Math.max(0, (dBambu - dPrinted) / iSwaps).toFixed(2);
+          const dSwapHours = dTime - dPrinted / Number(objForm.elements.dPrintGramsPerHour.value);
+          if (dTime > 0 && dSwapHours > 0) objForm.elements.dSecondsPerSwap.value = Math.round((dSwapHours * 3600) / iSwaps);
+          else if (dTime > 0) showToast('O tempo do Bambu é menor que o da impressão sem trocas: aumente a velocidade sem trocas.');
+        } else {
+          // Placa de uma cor so: calibra o brim e a velocidade.
+          objForm.elements.dMaterialExtra.value = Math.max(0, dBambu / dModel - 1).toFixed(2);
+          if (dTime > 0) objForm.elements.dPrintGramsPerHour.value = (dBambu / dTime).toFixed(1);
+        }
+        updateExample();
+        showToast('Valores calculados. Confira e clique em Salvar.');
+      });
+      objCalib.append(objCalcButton);
+      objForm.append(objCalib);
+
+      objForm.append(el('h3', '', 'Mensagens do WhatsApp por etapa'));
+      objForm.append(el('p', 'muted small', 'Marcadores: {nome} {numero} {titulo} {valor} {inicio} {entrega} {link}. A mensagem sai quando você arrasta o pedido para a etapa marcada.'));
+      for (const insStage of insConfig.lisStages) {
+        const objRow = el('div', 'stage-cfg');
+        objRow.dataset.stage = insStage.sKey;
+        const objLabelInput = el('input');
+        objLabelInput.value = insStage.sLabel;
+        objLabelInput.dataset.field = 'sLabel';
+        const objNotify = el('label');
+        const objCheck = el('input');
+        objCheck.type = 'checkbox';
+        objCheck.checked = insStage.bNotify;
+        objCheck.dataset.field = 'bNotify';
+        objNotify.append(objCheck, 'enviar');
+        const objMessage = el('textarea');
+        objMessage.rows = 2;
+        objMessage.value = insStage.sMessage;
+        objMessage.dataset.field = 'sMessage';
+        if (insStage.sKey === 'aguardando_pagamento') {
+          objCheck.disabled = true;
+          objMessage.disabled = true;
+          objMessage.placeholder = 'A confirmação de pagamento (com comprovante) sai sozinha quando o pagamento entra.';
+        }
+        objRow.append(objLabelInput, objNotify, objMessage);
+        objForm.append(objRow);
+      }
+      const objSave = el('button', 'primary', 'Salvar');
+      objSave.type = 'submit';
+      objSave.style.marginTop = '14px';
+      objSave.style.maxWidth = '240px';
+      objForm.append(objSave);
+      updateExample();
+    }
+
+    // Aba Cores: liga/desliga na hora (acabou o filamento) e cadastra cores novas.
+    function renderColors() {
+      const objBox = document.getElementById('colors');
+      objBox.innerHTML = '';
+      objBox.append(el('h3', '', 'Cores disponíveis no site'));
+      objBox.append(el('p', 'muted small', 'Desmarque quando acabar o filamento: a cor some do site na hora e volta quando você marcar de novo. Quem já está montando a placa com essa cor passa para a mais parecida.'));
+      const objPalette = el('div', 'palette');
+      for (const insColor of insData.insConfig.lisPalette) objPalette.append(paletteRow(insColor));
+      const objActions = el('div', 'row-actions');
+      const objAdd = el('button', 'secondary', '+ Adicionar cor');
+      objAdd.type = 'button';
+      objAdd.addEventListener('click', () => objPalette.append(paletteRow({ sName: '', sHex: '#888888', bActive: true })));
+      const objSave = el('button', 'primary', 'Salvar cores');
+      objSave.type = 'button';
+      objSave.addEventListener('click', savePalette);
+      objActions.append(objAdd, objSave);
+      objBox.append(objPalette, objActions);
+    }
+
+    async function savePalette() {
+      const lisPalette = [...document.querySelectorAll('#colors .palette-row')].map((objRow) => ({
+        sHex: objRow.querySelector('[data-field="sHex"]').value,
+        sName: objRow.querySelector('[data-field="sName"]').value,
+        bActive: objRow.querySelector('[data-field="bActive"]').checked,
+      }));
+      try {
+        insData.insConfig = await api('/api/admin/config', { sMethod: 'PUT', insBody: { lisPalette } });
+        showToast('Cores salvas. O site já mostra a lista nova.');
+        renderColors();
+      } catch (objError) {
+        showToast(objError.message);
+      }
+    }
+
+    function paletteRow(insColor) {
+      const objRow = el('div', 'palette-row');
+      const objActive = el('label', 'palette-active');
+      const objCheck = el('input');
+      objCheck.type = 'checkbox';
+      objCheck.checked = insColor.bActive !== false;
+      objCheck.dataset.field = 'bActive';
+      objActive.append(objCheck, 'no site');
+      objRow.classList.toggle('off', !objCheck.checked);
+      // Ligar/desligar salva na hora; nome e cor novos esperam o botão Salvar.
+      objCheck.addEventListener('change', () => {
+        objRow.classList.toggle('off', !objCheck.checked);
+        if (insColor.sName) savePalette();
+      });
+      const objHex = el('input');
+      objHex.type = 'color';
+      objHex.value = insColor.sHex;
+      objHex.dataset.field = 'sHex';
+      const objName = el('input');
+      objName.placeholder = 'Nome (ex.: PLA Branco)';
+      objName.value = insColor.sName;
+      objName.maxLength = 30;
+      objName.dataset.field = 'sName';
+      const objRemove = el('button', 'secondary', 'Remover');
+      objRemove.type = 'button';
+      objRemove.addEventListener('click', () => objRow.remove());
+      objRow.append(objActive, objHex, objName, objRemove);
+      return objRow;
+    }
+
+    function updateExample() {
+      const objForm = document.getElementById('config');
+      const get = (sKey) => Number(objForm.elements[sKey].value);
+      const dModel = 99;
+      const iSwaps = 25;
+      const dPrinted = dModel * (1 + get('dMaterialExtra'));
+      const dGrams = dPrinted + iSwaps * get('dPurgePerSwap');
+      const dHours = dPrinted / get('dPrintGramsPerHour') + (iSwaps * get('dSecondsPerSwap')) / 3600;
+      const dPrice = Math.round(((dGrams * get('dPricePerGram') + dHours * get('dKwhPerHour') * get('dKwhPrice')) * (1 + get('dLoss'))) / (1 - get('dMargin')));
+      const iDays = Math.ceil(dHours / get('dHoursPerDay')) + get('iExtraDays');
+      document.getElementById('example').textContent = `Exemplo (placa do Ibirapuera): modelo de ${dModel} g com ${iSwaps} trocas de cor → ${dGrams.toFixed(0)} g no fatiador → ~${dHours.toFixed(1)} h → ${money(dPrice)} e ${iDays} dias de prazo.`;
+    }
+
+    document.getElementById('config').addEventListener('submit', async (objEvent) => {
+      objEvent.preventDefault();
+      const objForm = objEvent.currentTarget;
+      const insBody = {};
+      for (const [sKey] of CONFIG_FIELDS) insBody[sKey] = Number(objForm.elements[sKey].value);
+      insBody.lisClosedDates = objForm.elements.lisClosedDates.value.split(/[,\s]+/).filter(Boolean);
+
+      insBody.lisStages = [...objForm.querySelectorAll('.stage-cfg')].map((objRow) => ({
+        sKey: objRow.dataset.stage,
+        sLabel: objRow.querySelector('[data-field="sLabel"]').value,
+        bNotify: objRow.querySelector('[data-field="bNotify"]').checked,
+        sMessage: objRow.querySelector('[data-field="sMessage"]').value,
+      }));
+      try {
+        insData.insConfig = await api('/api/admin/config', { sMethod: 'PUT', insBody });
+        showToast('Configurações salvas.');
+        renderBoard();
+        renderAgenda();
+      } catch (objError) {
+        showToast(objError.message);
+      }
+    });
+
+    async function renderWhatsApp() {
+      clearInterval(objQrTimer);
+      const objBox = document.getElementById('whatsapp');
+      objBox.innerHTML = '<div class="spinner small"></div>';
+      try {
+        const insResult = await api('/api/admin/whatsapp');
+        objBox.innerHTML = '';
+        if (!insResult.bCore) {
+          objBox.append(el('p', '', 'O WhatsApp sai pelo core do FlowGB. Configure CORE_URL, CORE_API_MASTER_KEY e CORE_WORKSPACE_ID no .env e reinicie o servidor.'));
+          objBox.append(el('p', 'muted small', 'Enquanto isso, as mensagens aparecem no terminal do servidor.'));
+        } else {
+          objBox.append(el('h3', '', 'Números conectados no core'));
+          if (!insResult.lisChannels.length) objBox.append(el('p', 'muted', 'Nenhum número ainda.'));
+          for (const insChannel of insResult.lisChannels) {
+            const sUsed = insResult.sFixedChannelId ? (insResult.sFixedChannelId === insChannel.id ? ' · usado pelo Rota3D' : '') : ' · usado se for o primeiro online';
+            objBox.append(el('p', '', `${insChannel.online ? '🟢' : '🔴'} ${insChannel.name} ${insChannel.phoneNumber ? `(+${insChannel.phoneNumber})` : ''} · ${insChannel.provider === 'cloud' ? 'oficial' : 'QR Code'}${sUsed}`));
+          }
+          const objConnect = el('button', 'secondary', 'Conectar um número novo por QR Code');
+          objConnect.style.maxWidth = '320px';
+          objConnect.addEventListener('click', connectWhatsApp);
+          objBox.append(objConnect);
+        }
+        objBox.append(el('h3', '', 'Testar'));
+        const objTest = el('form', 'row-actions');
+        const objPhone = el('input');
+        objPhone.placeholder = 'Seu WhatsApp com DDD';
+        objPhone.style.maxWidth = '220px';
+        objPhone.style.padding = '8px 10px';
+        const objSend = el('button', 'secondary', 'Enviar mensagem de teste');
+        objSend.type = 'submit';
+        objTest.append(objPhone, objSend);
+        objTest.addEventListener('submit', async (objEvent) => {
+          objEvent.preventDefault();
+          try {
+            const insSend = await api('/api/admin/whatsapp/test', { sMethod: 'POST', insBody: { sPhone: objPhone.value } });
+            showToast(insSend.bSent ? 'Mensagem enviada.' : `Não enviada: ${insSend.sInfo}`);
+          } catch (objError) {
+            showToast(objError.message);
+          }
+        });
+        objBox.append(objTest);
+      } catch (objError) {
+        objBox.textContent = objError.message;
+      }
+    }
+
+    async function connectWhatsApp() {
+      const objBox = document.getElementById('whatsapp');
+      try {
+        const insChannel = await api('/api/admin/whatsapp', { sMethod: 'POST' });
+        const sChannelId = insChannel.id || (insChannel.channel && insChannel.channel.id);
+        objBox.innerHTML = '';
+        objBox.append(el('h3', '', 'Escaneie no WhatsApp do celular'), el('p', 'muted', 'WhatsApp → Aparelhos conectados → Conectar um aparelho.'));
+        const objImg = el('img', 'qr');
+        objImg.alt = 'QR Code do WhatsApp';
+        const objStatus = el('p', 'muted', 'Gerando QR Code…');
+        objBox.append(objImg, objStatus);
+        const fnPoll = async () => {
+          const insQr = await api(`/api/admin/whatsapp/${sChannelId}/qr`).catch(() => null);
+          if (!insQr) return;
+          if (insQr.online) {
+            clearInterval(objQrTimer);
+            showToast('WhatsApp conectado!');
+            renderWhatsApp();
+            return;
+          }
+          if (insQr.qrDataUrl) objImg.src = insQr.qrDataUrl;
+          objStatus.textContent = `Situação: ${insQr.status || 'aguardando'}`;
+        };
+        fnPoll();
+        objQrTimer = setInterval(fnPoll, 2500);
+      } catch (objError) {
+        showToast(objError.message);
+      }
+    }
+
+    document.getElementById('tabs').addEventListener('click', (objEvent) => {
+      const objTab = objEvent.target.closest('[data-tab]');
+      if (!objTab) return;
+      document.querySelectorAll('.tab').forEach((objItem) => objItem.classList.toggle('active', objItem === objTab));
+      document.querySelectorAll('[data-view]').forEach((objView) => { objView.hidden = objView.dataset.view !== objTab.dataset.tab; });
+      if (objTab.dataset.tab === 'config') renderConfig();
+      if (objTab.dataset.tab === 'cores') renderColors();
+      if (objTab.dataset.tab === 'whatsapp') renderWhatsApp();
+      else clearInterval(objQrTimer);
+    });
+    document.getElementById('logout').addEventListener('click', logout);
+    document.getElementById('login').addEventListener('submit', async (objEvent) => {
+      objEvent.preventDefault();
+      sPassword = document.getElementById('password').value;
+      try {
+        await refresh();
+        sessionStorage.setItem('rota3dAdmin', sPassword);
+      } catch (objError) {
+        showToast(objError.message);
+      }
+    });
+    // Atualiza sozinho para pedidos novos aparecerem (menos durante um arraste ou no formulario).
+    setInterval(() => {
+      const bConfigOpen = !document.querySelector('[data-view="config"]').hidden;
+      if (sPassword && !sDragId && !bConfigOpen && document.visibilityState === 'visible') refresh().catch(() => {});
+    }, 20000);
+    if (sPassword) refresh().catch((objError) => showToast(objError.message));
+  </script>
+</body>
+</html>

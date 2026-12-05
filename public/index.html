@@ -21,6 +21,10 @@
   <header class="topbar">
     <div class="brand"><span class="brand-mark">R3</span>Rota3D</div>
     <div class="topbar-right">
+      <button class="cart-btn" id="cartBtn" type="button" aria-label="Carrinho" aria-expanded="false" aria-controls="cart">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 4h2.2l2.1 10.2a1.6 1.6 0 0 0 1.6 1.3h8.4a1.6 1.6 0 0 0 1.6-1.2L21 7.5H6.2M9.5 20a1 1 0 1 0 0-.01M17.5 20a1 1 0 1 0 0-.01"/></svg>
+        <span class="cart-badge" id="cartBadge" hidden>0</span>
+      </button>
       <button class="icon-btn" id="themeToggle" title="Alternar tema">◐</button>
     </div>
   </header>
@@ -119,10 +123,7 @@
 
         <div class="setting">
           <div class="setting-label">Cores</div>
-          <div class="segmented" data-setting="sColorPreset">
-            <button data-value="claro">Claro</button>
-            <button data-value="escuro">Escuro</button>
-          </div>
+          <div class="color-pickers" id="colorPickers"></div>
         </div>
 
         <div class="setting">
@@ -133,25 +134,6 @@
           </div>
         </div>
 
-        <div class="setting">
-          <div class="setting-label">Cor do trajeto</div>
-          <div class="swatches" id="routeSwatches">
-            <button style="--c:#e8412c" data-color="#e8412c"></button>
-            <button style="--c:#f08a24" data-color="#f08a24"></button>
-            <button style="--c:#1f8fe0" data-color="#1f8fe0"></button>
-            <button style="--c:#25a55f" data-color="#25a55f"></button>
-            <button style="--c:#8a4fd8" data-color="#8a4fd8"></button>
-            <button style="--c:#111111" data-color="#111111"></button>
-          </div>
-        </div>
-
-        <div class="setting">
-          <div class="setting-label">Exportar peças</div>
-          <div class="segmented" data-setting="sExportMode">
-            <button data-value="montado">Montado</button>
-            <button data-value="separado">Peças separadas</button>
-          </div>
-        </div>
 
         <div class="setting">
           <div class="setting-label row"><span>Relevo do terreno</span><span class="mono" id="reliefValue"></span></div>
@@ -239,24 +221,67 @@
           <input type="range" id="inPadding" min="0" max="80" step="5">
         </details>
 
-        <details class="section">
-          <summary>Cores personalizadas</summary>
-          <label class="color-row"><span>Placa</span><input type="color" id="sColorPlate"></label>
-          <label class="color-row"><span>Texto</span><input type="color" id="sColorText"></label>
-          <label class="color-row"><span>Trajeto</span><input type="color" id="sRouteColor"></label>
-          <label class="color-row"><span>Ruas</span><input type="color" id="sColorRoads"></label>
-          <label class="color-row"><span>Água</span><input type="color" id="sColorWater"></label>
-        </details>
       </div>
 
       <div class="download">
-        <div class="download-head"><span class="eyebrow">Download</span><span class="muted" id="estimateText">—</span></div>
-        <button class="primary" id="downloadBtn" disabled>⤓ Baixar 3MF</button>
-        <button class="secondary" id="downloadStlBtn" disabled>Baixar STL</button>
-        <div class="legend" id="filamentLegend"></div>
-        <p class="muted small">No Bambu Studio/Orca cada parte já vem ligada ao seu filamento. Selecione sua impressora e coloque nos slots as cores acima.</p>
+        <div class="download-head"><span class="eyebrow">Seu troféu</span><span class="muted" id="estimateText">—</span></div>
+        <div class="price-box">
+          <strong id="priceText">—</strong>
+          <span class="muted small" id="leadText">Monte sua placa para ver o preço.</span>
+        </div>
+        <button class="primary" id="buyBtn" disabled>Adicionar ao carrinho</button>
+
+        <!-- Arquivos para impressao: so aparecem com ?arquivos=1 -->
+        <div class="file-tools" id="fileTools" hidden>
+          <div class="setting-label">Exportar peças</div>
+          <div class="segmented" data-setting="sExportMode">
+            <button data-value="montado">Montado</button>
+            <button data-value="separado">Peças separadas</button>
+          </div>
+          <button class="secondary" id="downloadBtn" disabled>⤓ Baixar 3MF</button>
+          <button class="secondary" id="downloadStlBtn" disabled>Baixar STL</button>
+          <div class="legend" id="filamentLegend"></div>
+          <p class="muted small">No Bambu Studio/Orca cada parte já vem ligada ao seu filamento. Selecione sua impressora e coloque nos slots as cores acima.</p>
+        </div>
       </div>
     </aside>
+  </div>
+
+  <!-- Carrinho flutuante (abre pelo icone no topo) -->
+  <aside class="cart" id="cart" hidden aria-label="Carrinho">
+    <div class="cart-head"><strong>Carrinho</strong><span class="muted small" id="cartCount"></span><button class="checkout-close" id="cartClose" type="button" aria-label="Fechar carrinho">×</button></div>
+    <p class="muted small" id="cartEmpty">Seu carrinho está vazio. Monte uma placa e clique em "Adicionar ao carrinho".</p>
+    <div class="cart-items" id="cartItems"></div>
+    <button class="primary" id="checkoutBtn">Finalizar compra</button>
+  </aside>
+
+  <!-- Encomenda: agenda, dados e pagamento -->
+  <div class="checkout" id="checkout" hidden>
+    <div class="checkout-card" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+      <button class="checkout-close" id="checkoutClose" aria-label="Fechar">×</button>
+      <div class="eyebrow">Encomendar</div>
+      <h2 class="checkout-title" id="checkoutTitle">Escolha o dia</h2>
+      <div class="checkout-summary" id="checkoutSummary"></div>
+
+      <section id="stepAgenda">
+        <p class="muted" id="agendaIntro"></p>
+        <div class="calendar" id="calendar"><div class="spinner small"></div></div>
+        <div class="calendar-legend"><span><i class="dot free"></i>livre</span><span><i class="dot busy"></i>lotado</span><span><i class="dot picked"></i>sua produção</span></div>
+        <p class="pick-text" id="pickText"></p>
+        <button class="primary" id="toDetails" disabled>Continuar</button>
+      </section>
+
+      <form id="stepDetails" hidden>
+        <label class="field"><span>Nome completo</span><input id="ckName" maxlength="80" autocomplete="name" required></label>
+        <label class="field"><span>WhatsApp com DDD</span><input id="ckPhone" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="(11) 91234-5678" required></label>
+        <label class="field"><span>Observação (opcional)</span><textarea id="ckNotes" maxlength="500" rows="3" placeholder="Ex.: retirada no sábado, cor da fita, presente…"></textarea></label>
+        <p class="muted small">Você recebe pelo WhatsApp a confirmação do pagamento com o comprovante e um aviso a cada etapa da produção.</p>
+        <div class="checkout-actions">
+          <button type="button" class="secondary" id="backToAgenda">Voltar</button>
+          <button type="submit" class="primary" id="payBtn">Ir para o pagamento</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <div class="toast" id="toast"></div>

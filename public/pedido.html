@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seu pedido · Rota3D</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    body { background: var(--bg-soft); min-height: 100%; }
+    .order-page { max-width: 520px; margin: 0 auto; padding: 28px 16px 40px; }
+    .order-card { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
+    .order-card h1 { font-size: 24px; margin: 10px 0 4px; letter-spacing: -0.02em; }
+    .order-status { display: inline-block; margin: 8px 0 16px; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; }
+    .order-status.ok { background: #e3f4e6; color: #2e7d32; }
+    .order-preview { width: 100%; border-radius: 10px; background: var(--bg-viewport); margin-bottom: 16px; }
+    .order-rows { display: grid; gap: 8px; margin: 0 0 18px; }
+    .order-rows div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 8px; font-size: 14px; }
+    .order-rows dt { color: var(--muted); }
+    .order-rows dd { margin: 0; font-weight: 600; text-align: right; }
+    .order-card .primary, .order-card .secondary { display: block; text-align: center; text-decoration: none; }
+    .order-items { display: grid; gap: 8px; margin-bottom: 16px; }
+    .order-item { display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: center; }
+    .order-item img { width: 72px; height: 54px; object-fit: cover; border-radius: 6px; background: var(--bg-viewport); }
+    .order-item b { display: block; }
+    .steps { display: flex; gap: 4px; margin: 4px 0 18px; }
+    .steps span { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+    .steps span.on { background: var(--accent); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" style="color: inherit; text-decoration: none;"><span class="brand-mark">R3D</span>Rota3D</a>
+  </header>
+  <main class="order-page">
+    <div class="order-card" id="card"><div class="spinner"></div></div>
+  </main>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const objParams = new URLSearchParams(location.search);
+    const sId = objParams.get('id');
+    const objCard = document.getElementById('card');
+    const STAGE_ORDER = ['aguardando_pagamento', 'fila', 'producao', 'pronto', 'entregue'];
+
+    function showToast(sText) {
+      const objToast = document.getElementById('toast');
+      objToast.textContent = sText;
+      objToast.classList.add('show');
+      setTimeout(() => objToast.classList.remove('show'), 5000);
+    }
+
+    function formatDay(sDate) {
+      return sDate ? new Date(`${sDate}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }) : '—';
+    }
+
+    function el(sTag, sClass, sText) {
+      const objEl = document.createElement(sTag);
+      if (sClass) objEl.className = sClass;
+      if (sText !== undefined) objEl.textContent = sText;
+      return objEl;
+    }
+
+    function render(insOrder) {
+      objCard.innerHTML = '';
+      const bPaid = insOrder.sPaymentStatus === 'pago';
+      objCard.append(el('div', 'eyebrow', `Pedido #${insOrder.iNumber}`));
+      objCard.append(el('h1', '', insOrder.sTitle || 'Sua placa 3D'));
+      const sStatus = insOrder.sStage === 'aguardando_pagamento' ? (insOrder.bHoldExpired ? 'Reserva expirada' : 'Aguardando pagamento') : insOrder.sStageLabel;
+      objCard.append(el('span', `order-status ${bPaid ? 'ok' : ''}`, sStatus));
+      if (insOrder.sStage !== 'cancelado') {
+        const objSteps = el('div', 'steps');
+        const iCurrent = STAGE_ORDER.indexOf(insOrder.sStage);
+        STAGE_ORDER.forEach((_, i) => objSteps.append(el('span', i <= iCurrent ? 'on' : '')));
+        objCard.append(objSteps);
+      }
+      if (insOrder.bHasPreview) {
+        const objImg = el('img', 'order-preview');
+        objImg.src = `/api/orders/${insOrder.sId}/preview.png`;
+        objImg.alt = 'Prévia da placa';
+        objCard.append(objImg);
+      }
+      // Pedido com varias placas: uma linha por placa, com a previa de cada uma.
+      if (insOrder.lisItems && insOrder.lisItems.length > 1) {
+        const objItems = el('div', 'order-items');
+        for (const insItem of insOrder.lisItems) {
+          const objItem = el('div', 'order-item');
+          if (insItem.bHasPreview) {
+            const objThumb = el('img');
+            objThumb.src = `/api/orders/${insOrder.sId}/preview.png?placa=${insItem.iIndex}`;
+            objThumb.alt = '';
+            objItem.append(objThumb);
+          }
+          const objText = el('div');
+          objText.append(el('b', '', insItem.sTitle || `Placa ${insItem.iIndex}`), el('span', 'muted small', `${insItem.sDimensions || ''} · ${insItem.dPrice.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`));
+          objItem.append(objText);
+          objItems.append(objItem);
+        }
+        objCard.append(objItems);
+      }
+      const objRows = el('dl', 'order-rows');
+      for (const [sLabel, sValue] of [
+        ['Nome', insOrder.sCustomerName],
+        ['Produção começa', formatDay(insOrder.sStartDate)],
+        ['Fica pronta até', formatDay(insOrder.sEndDate)],
+        ['Valor total', insOrder.dPrice.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })],
+        ['Pagamento', bPaid ? 'Confirmado ✅' : 'Pendente'],
+      ]) {
+        const objRow = el('div');
+        objRow.append(el('dt', '', sLabel), el('dd', '', sValue));
+        objRows.append(objRow);
+      }
+      objCard.append(objRows);
+
+      if (bPaid) {
+        objCard.append(el('p', 'muted', 'Pronto! Enviamos a confirmação no seu WhatsApp e avisamos a cada etapa da produção.'));
+        if (insOrder.sReceiptUrl) {
+          const objLink = el('a', 'secondary', 'Ver comprovante');
+          objLink.href = insOrder.sReceiptUrl;
+          objLink.target = '_blank';
+          objLink.rel = 'noopener';
+          objCard.append(objLink);
+        }
+        return;
+      }
+      if (insOrder.sStage === 'cancelado') return;
+      if (insOrder.bMockPayment) {
+        objCard.append(el('p', 'muted small', 'Modo de teste: a InfinitePay não está configurada no servidor.'));
+        const objButton = el('button', 'primary', 'Simular pagamento aprovado');
+        objButton.addEventListener('click', () => post(`/api/orders/${sId}/mock-pay`, objButton));
+        objCard.append(objButton);
+        return;
+      }
+      if (insOrder.sCheckoutUrl && !insOrder.bHoldExpired) {
+        const objLink = el('a', 'primary', 'Pagar com InfinitePay (Pix ou cartão)');
+        objLink.href = insOrder.sCheckoutUrl;
+        objCard.append(objLink);
+        objCard.append(el('p', 'muted small', 'Sua data fica reservada por um tempo enquanto o pagamento não é feito. Se já pagou, aguarde: esta página atualiza sozinha.'));
+        const objCheck = el('button', 'secondary', 'Já paguei, conferir agora');
+        objCheck.addEventListener('click', () => post(`/api/orders/${sId}/check`, objCheck, getHint()));
+        objCard.append(objCheck);
+      } else {
+        objCard.append(el('p', 'muted', insOrder.bHoldExpired ? 'A reserva da data expirou. Se o dia ainda estiver livre, dá para gerar o pagamento de novo.' : 'Não conseguimos abrir o pagamento agora.'));
+        const objRetry = el('button', 'primary', 'Gerar pagamento de novo');
+        objRetry.addEventListener('click', async () => {
+          const insResult = await post(`/api/orders/${sId}/retry`, objRetry);
+          if (insResult && insResult.sCheckoutUrl) location.href = insResult.sCheckoutUrl;
+        });
+        objCard.append(objRetry);
+      }
+    }
+
+    // A InfinitePay devolve transaction_nsu e slug na volta; ajudam a conferir o pagamento.
+    function getHint() {
+      return { transaction_nsu: objParams.get('transaction_nsu') || undefined, slug: objParams.get('slug') || undefined, receipt_url: objParams.get('receipt_url') || undefined };
+    }
+
+    async function post(sUrl, objButton, insBody = {}) {
+      if (objButton) objButton.disabled = true;
+      try {
+        const objResponse = await fetch(sUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(insBody) });
+        const insResult = await objResponse.json();
+        if (!objResponse.ok) throw new Error(insResult.sError || 'Algo deu errado.');
+        render(insResult);
+        return insResult;
+      } catch (objError) {
+        // A conferencia automatica nao incomoda com erro; so quando a pessoa clicou.
+        if (objButton) showToast(objError.message);
+      } finally {
+        if (objButton) objButton.disabled = false;
+      }
+    }
+
+    async function load() {
+      if (!sId) {
+        objCard.textContent = 'Link de pedido inválido.';
+        return;
+      }
+      const objResponse = await fetch(`/api/orders/${encodeURIComponent(sId)}`);
+      const insOrder = await objResponse.json();
+      if (!objResponse.ok) {
+        objCard.textContent = insOrder.sError || 'Pedido não encontrado.';
+        return;
+      }
+      render(insOrder);
+      // Voltou da InfinitePay: confere o pagamento na hora e depois a cada 5 s por 2 minutos.
+      if (insOrder.sPaymentStatus !== 'pago' && !insOrder.bMockPayment && insOrder.sStage === 'aguardando_pagamento') {
+        let iTries = 0;
+        const fnCheck = async () => {
+          const insResult = await post(`/api/orders/${sId}/check`, null, getHint()).catch(() => null);
+          if (insResult && insResult.sPaymentStatus === 'pago') return;
+          if (++iTries < 24) setTimeout(fnCheck, 5000);
+        };
+        if (objParams.has('transaction_nsu') || objParams.has('order_nsu')) fnCheck();
+        else setTimeout(fnCheck, 5000);
+      }
+    }
+    load();
+  </script>
+</body>
+</html>
