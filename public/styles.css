@@ -204,7 +204,7 @@ input[type="range"]:disabled { opacity: .35; }
 /* ---------- Celular: 3D fixo em cima, opcoes em abas, preco sempre visivel ---------- */
 .m-tabs { display: none; }
 @media (max-width: 760px) {
-  html, body { height: 100%; overflow: hidden; }
+  html:has(body.app-editor), body.app-editor { height: 100%; overflow: hidden; }
   .topbar { height: 48px; padding: 0 12px; }
   .brand { font-size: 17px; }
   .layout { display: flex; flex-direction: column; height: calc(100dvh - 48px - 58px); grid-template-columns: none; }
